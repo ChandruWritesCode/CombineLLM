@@ -257,9 +257,10 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
         raise HTTPException(422, unavailable_reason(comparison))
     first = eligible[0]
     configs = {c["id"]: c for c in registry.list()}
-    backups = [m for m in eligible[1:] if configs[m["model_id"]].get("allow_fallback", True)][:3]
-    if single_only:
-        backups = []
+    limit = 0 if single_only else prefs.automatic_fallback_limit
+    backups = [m for m in eligible[1:] if configs[m["model_id"]].get("allow_fallback", True)][
+        :limit
+    ]
     config = configs[first["model_id"]]
     estimate = estimated_charge(
         first["required_chars"] + 64,

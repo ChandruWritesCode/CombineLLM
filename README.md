@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 36 — workspace automatic routing priorities.**
+**Current release: Phase 37 — automatic fallback limits.**
 
+Set Maximum backups per Automatic reply under Settings → Workspace defaults. Zero sends to the primary model only. One to three allow that many additional eligible connections after retryable failures before any answer text appears. [Phase 37 guide](docs/PHASE_37.md).
 Choose the priority for built-in Automatic routing in Settings → Workspace defaults. Options are Balanced, Lowest entered price, Recent completion rate and Fastest observed completion. [Phase 36 guide](docs/PHASE_36.md).
 Speed-based routing profiles now show the selected models’ observed median durations and sample counts in the chat preview and in Response details. [Phase 35 guide](docs/PHASE_35.md).
 Choose Fastest observed completion in a saved routing profile to prefer models with shorter median completion times. [Phase 34 guide](docs/PHASE_34.md).

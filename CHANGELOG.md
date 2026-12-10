@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 37 — automatic fallback limits
+
+Set Maximum backups per Automatic reply under Settings → Workspace defaults. Zero sends to the primary model only. One to three allow that many additional eligible connections after retryable failures before any answer text appears.
+
 ## Phase 36 — workspace automatic routing priorities
 
 Choose the priority for built-in Automatic routing in Settings → Workspace defaults. Options are Balanced, Lowest entered price, Recent completion rate and Fastest observed completion.

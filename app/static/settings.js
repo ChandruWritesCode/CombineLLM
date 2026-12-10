@@ -174,6 +174,7 @@ async function load() {
     if (model.enabled)
       $("default-model").append(new Option(model.name, model.id));
   }
+  $("automatic-fallback-limit").value = preferences.automatic_fallback_limit ?? 3;
   $("automatic-priority").value = preferences.automatic_priority || "balanced";
   $("automatic-default").checked = !!preferences.automatic_default;
   $("automatic-multi").checked = !!preferences.automatic_multi_model;
@@ -318,6 +319,7 @@ $("defaults-form").onsubmit = async (event) => {
         monthly_request_limit: $("workspace-request-limit").value ? Number($("workspace-request-limit").value) : null,
         budget_warning_percent: Number($("budget-warning").value),
         fallback_model_ids: [1, 2, 3].map(i => $(`fallback-${i}`).value).filter(Boolean),
+        automatic_fallback_limit: Number($("automatic-fallback-limit").value),
         automatic_priority: $("automatic-priority").value,
         automatic_default: $("automatic-default").checked,
         automatic_multi_model: $("automatic-multi").checked,

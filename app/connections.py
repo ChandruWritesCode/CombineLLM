@@ -131,6 +131,7 @@ class RelatedModel(BaseModel):
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     default_model_id: str | None = None
+    automatic_fallback_limit: int = Field(default=3, ge=0, le=3, strict=True)
     automatic_priority: RoutingPriority = "balanced"
     automatic_default: bool = False
     automatic_multi_model: bool = False

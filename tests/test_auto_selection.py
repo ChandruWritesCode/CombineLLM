@@ -2,6 +2,7 @@
 
 import time
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.config import Settings
@@ -228,3 +229,38 @@ def test_automatic_review_requires_opt_in_and_capacity(monkeypatch):
         blocked = client.post(url, json=turn)
         assert blocked.status_code == 422 and "ceiling" in blocked.text
         assert FakeModel.calls == []
+
+
+@pytest.mark.parametrize("limit", [0, 1, 2, 3])
+def test_automatic_backup_limit_bounds_actual_attempts(monkeypatch, limit):
+    from app.providers.base import ProviderError
+
+    class Offline(FakeModel):
+        async def stream(self, request):
+            raise ProviderError("provider_unavailable", "Offline", 503)
+            yield
+
+    monkeypatch.setattr("app.model_api.APIProvider", Offline)
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        for model in "abcd":
+            client.post(
+                "/api/v1/models",
+                json={
+                    "name": model,
+                    "model": model,
+                    "kind": "compatible",
+                    "base_url": "http://localhost:9999/v1",
+                },
+            ).raise_for_status()
+        assert client.get("/api/v1/settings").json()["automatic_fallback_limit"] == 3
+        client.put(
+            "/api/v1/settings", json={"automatic_default": True, "automatic_fallback_limit": limit}
+        ).raise_for_status()
+        turn = {"content": "hello"}
+        plan = client.post("/api/v1/routing/automatic/preview", json=turn).json()
+        assert plan["fallback_names"] == list("bcd")[:limit]
+        cid = client.post("/api/v1/conversations", json={}).json()["id"]
+        client.post(f"/api/v1/conversations/{cid}/messages", json=turn).raise_for_status()
+        answer = wait_for_answer(client, cid)
+        assert answer["status"] == "failed"
+        assert [a["model"] for a in answer["attempts"]] == list("abcd")[: 1 + limit]
