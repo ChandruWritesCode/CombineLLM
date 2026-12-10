@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 33 — observed model response times.**
+**Current release: Phase 34 — speed-aware routing profiles.**
 
+Choose Fastest observed completion in a saved routing profile to prefer models with shorter median completion times. [Phase 34 guide](docs/PHASE_34.md).
 Open Compare my models to see each connection’s median completion time and how many timed calls contributed. [Phase 33 guide](docs/PHASE_33.md).
 Type a search term, then choose My messages or Model answers to narrow the results. [Phase 32 guide](docs/PHASE_32.md).
 Press Escape in conversation search to clear the query. Press Escape with an empty search field to return to the composer. [Phase 31 guide](docs/PHASE_31.md).

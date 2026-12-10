@@ -17,6 +17,9 @@ from app.spending import current_spending, estimated_charge
 router = APIRouter(prefix="/api/v1", tags=["recommendations"])
 
 
+MIN_TIMED_COMPLETIONS = 3
+
+
 def _observations(store, model_id):
     with store.connect() as db:
         rows = db.execute(
@@ -193,7 +196,19 @@ def compare_models(
             return (*common, *cost, poor_history, match, -completion_rate, item["name"].casefold())
         if priority == "reliable":
             return (*common, poor_history, -completion_rate, match, *cost, item["name"].casefold())
-        return (*common, poor_history, match, *cost, -completion_rate, item["name"].casefold())
+        speed = ()
+        if priority == "fastest_observed":
+            measured = item["timed_completions"] >= MIN_TIMED_COMPLETIONS
+            speed = (not measured, item["median_duration_ms"] if measured else 0)
+        return (
+            *common,
+            poor_history,
+            match,
+            *speed,
+            *cost,
+            -completion_rate,
+            item["name"].casefold(),
+        )
 
     items.sort(key=ranking)
     suggestion = next((item["model_id"] for item in items if item["eligible"]), None)

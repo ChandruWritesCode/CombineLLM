@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 34 — speed-aware routing profiles
+
+Choose Fastest observed completion in a saved routing profile to prefer models with shorter median completion times.
+
 ## Phase 33 — observed model response times
 
 Open Compare my models to see each connection’s median completion time and how many timed calls contributed.

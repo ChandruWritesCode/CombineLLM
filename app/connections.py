@@ -105,7 +105,7 @@ class RoutingProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=40)
     mode: Literal["single", "review", "split"] = "single"
-    priority: Literal["balanced", "lowest_cost", "reliable"] = "balanced"
+    priority: Literal["balanced", "lowest_cost", "reliable", "fastest_observed"] = "balanced"
     max_calls: int = Field(default=1, ge=1, le=4)
     max_estimated_cost_usd: Money | None = None
 

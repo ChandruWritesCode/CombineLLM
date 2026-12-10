@@ -105,3 +105,29 @@ def test_routing_booleans_match_the_json_contract(client, field):
         )
         assert result.status_code == 422
     assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_speed_profile_needs_three_samples_and_honors_cost_limit(client):
+    cheap = add(client, "Cheap", rate="0")
+    fast = add(client, "Fast", rate="2")
+    settings = {"name": "test", "priority": "fastest_observed"}
+    client.put("/api/v1/settings", json={"routing_profiles": [settings]}).raise_for_status()
+
+    def record(model, times):
+        from uuid import uuid4
+
+        with client.app.state.store.connect() as db:
+            db.executemany(
+                "INSERT INTO usage_events (id,model_id,source,status,started_at,duration_ms) "
+                "VALUES (?,?,'saved_chat','complete','2026-12-01',?)",
+                [(str(uuid4()), model, ms) for ms in times],
+            )
+
+    record(fast, [10, 20])
+    assert preview(client).json()["primary_model_id"] == cheap
+    record(cheap, [1000, 3000, 2000])
+    record(fast, [30])
+    assert preview(client).json()["primary_model_id"] == fast
+    settings["max_estimated_cost_usd"] = "0"
+    client.put("/api/v1/settings", json={"routing_profiles": [settings]}).raise_for_status()
+    assert preview(client).json()["primary_model_id"] == cheap
