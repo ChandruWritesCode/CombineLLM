@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 42 — related attempt history
+
+In Recent requests, choose View attempt to inspect the complete recorded group, ordered from first to last. The selected attempt is labeled in the dialog.
+
 ## Phase 41 — usage outcomes and error counts
 
 Choose an outcome on Usage statistics to isolate failed, skipped, cancelled, interrupted, running or completed attempts.

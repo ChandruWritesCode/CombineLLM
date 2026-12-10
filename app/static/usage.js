@@ -4,6 +4,37 @@ function formatCost(value) {
   const amount = Number(value);
   return amount > 0 && amount < 0.000001 ? "<0.000001" : amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 6});
 }
+let historyVersion = 0;
+async function showAttempts(event) {
+  const version = ++historyVersion;
+  const dialog = $("attempt-dialog");
+  const history = $("attempt-history");
+  $("attempt-id").textContent = event.attempt_group_id;
+  history.textContent = "Loading attempts…";
+  dialog.showModal();
+  try {
+    const group = await api(`/usage/attempt-groups/${encodeURIComponent(event.attempt_group_id)}`);
+    if (!dialog.open || version !== historyVersion) return;
+    const list = node("ol");
+    for (const attempt of group.attempts) {
+      const item = node("li");
+      const selected = attempt.attempt_number === event.attempt_number ? " · Selected" : "";
+      item.append(node("strong", `${attempt.label || attempt.model} · ${attempt.status}${selected}`));
+      const details = [(attempt.source || "Source unknown").replaceAll("_", " ")];
+      if (attempt.error_code) details.push(attempt.error_code);
+      if (attempt.status !== "skipped") {
+        details.push(attempt.total_tokens == null ? "Tokens unknown" : `${attempt.total_tokens} tokens`);
+        details.push(attempt.estimated_cost_usd == null ? "Cost unknown" : `$${formatCost(attempt.estimated_cost_usd)} estimated`);
+      }
+      item.append(node("p", details.join(" · ")));
+      list.append(item);
+    }
+    history.replaceChildren(list);
+  } catch (error) {
+    if (dialog.open && version === historyVersion) history.textContent = error.message;
+  }
+}
+
 async function refresh() {
   const version = ++refreshVersion;
   const params = new URLSearchParams();
@@ -117,9 +148,18 @@ async function refresh() {
       event.duration_ms == null ? "—" : `${event.duration_ms} ms`,
       event.estimated_cost_usd == null ? "Unknown" : formatCost(event.estimated_cost_usd),
       event.error_code || "—",
-      event.attempt_group_id ? `${event.attempt_group_id} / ${event.attempt_number}` : "Legacy request",
     ])
       row.append(node("td", value));
+    const related = node("td");
+    if (event.attempt_group_id) {
+      const button = node("button", `View attempt ${event.attempt_number ?? ""}`.trim(), "quiet");
+      button.type = "button";
+      button.onclick = () => showAttempts(event);
+      related.append(button);
+    } else {
+      related.textContent = "Legacy request";
+    }
+    row.append(related);
     $("recent-body").append(row);
   }
   const groups = await api("/usage-groups");

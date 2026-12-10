@@ -64,3 +64,22 @@ def test_outcome_and_error_counts_cover_all_matching_rows(client):
         == []
     )
     assert client.get("/api/v1/usage/export", params={"status": "invalid"}).status_code == 422
+
+
+def test_group_history_includes_siblings_outside_filter(client):
+    with client.app.state.store.connect() as db:
+        db.execute(
+            "UPDATE usage_events SET attempt_group_id='operation' WHERE label IN ('first','backup')"
+        )
+        db.execute(
+            "UPDATE usage_events SET status='failed',error_code='provider_timeout' "
+            "WHERE label='first'"
+        )
+    report = client.get("/api/v1/usage", params={"status": "failed"}).json()
+    group_id = report["recent"][0]["attempt_group_id"]
+    group = client.get(f"/api/v1/usage/attempt-groups/{group_id}").json()
+    assert [(r["label"], r["status"]) for r in group["attempts"]] == [
+        ("first", "failed"),
+        ("backup", "complete"),
+    ]
+    assert client.get("/api/v1/usage/attempt-groups/missing").status_code == 404

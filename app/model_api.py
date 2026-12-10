@@ -360,6 +360,16 @@ async def get_usage(
     }
 
 
+@router.get("/usage/attempt-groups/{group_id}")
+async def get_attempt_group(group_id: str, request: Request):
+    store = request.app.state.store
+    with store.connect() as db:
+        attempts = store.attempts(db, group_id)
+    if not attempts:
+        raise HTTPException(404, "Attempt group not found")
+    return {"id": group_id, "attempts": attempts}
+
+
 @router.get("/usage/export")
 async def export_usage(
     request: Request,
