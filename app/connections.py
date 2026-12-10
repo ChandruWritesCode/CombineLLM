@@ -128,6 +128,8 @@ class RelatedModel(BaseModel):
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     default_model_id: str | None = None
+    automatic_default: bool = False
+    automatic_multi_model: bool = False
     fallback_model_ids: list[str] = Field(default_factory=list, max_length=3)
     monthly_budget_usd: Money | None = None
     monthly_spend_limit_usd: Money | None = None

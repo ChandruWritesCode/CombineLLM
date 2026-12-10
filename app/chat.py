@@ -5,10 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from app.coordination import build_coordinated_provider
-from app.profiles import prepare_profile
+from app.model_api import build_provider
+from app.profiles import automatic_plan, prepare_profile
 from app.providers.base import ChatProvider, ProviderError
 from app.recommendations import compare_models
-from app.routing import select_provider
+from app.routing import FallbackProvider, select_provider
 from app.schemas import ChatRequest, ChatResponse, Coordination, ProviderStatus, Usage
 
 router = APIRouter(prefix="/api/v1", tags=["chat"])
@@ -23,8 +24,34 @@ async def get_provider(request: Request) -> ChatProvider:
     auto_selected = bool(
         conversation_id and isinstance(body, dict) and body.get("auto_select") is True
     )
+    automatic = False
+    if conversation_id and isinstance(body, dict):
+        manual = any(
+            body.get(key)
+            for key in (
+                "model_id",
+                "auto_select",
+                "coordination",
+                "fallback",
+                "routing_profile",
+                "max_output_tokens",
+            )
+        )
+        if body.get("automatic") is True and manual:
+            raise HTTPException(422, "Choose Automatic or explicit routing options for this turn.")
+        automatic = body.get("automatic") is True or (
+            body.get("automatic") is None
+            and not manual
+            and request.app.state.connections.preferences().automatic_default
+        )
     plan = None
-    if auto_selected:
+    if automatic:
+        content = body.get("content")
+        if not isinstance(content, str) or len(content) > 50000:
+            raise HTTPException(422, "Enter a message of up to 50,000 characters.")
+        plan = automatic_plan(request.app, conversation_id, content, body.get("local_only") is True)
+        model_id = plan["primary_model_id"]
+    elif auto_selected:
         content = body.get("content")
         if not isinstance(content, str):
             raise HTTPException(422, "Message content must be text.")
@@ -62,6 +89,11 @@ async def get_provider(request: Request) -> ChatProvider:
         and not auto_selected,
         local_only=isinstance(body, dict) and body.get("local_only") is True,
     )
+    if automatic and plan["fallback_ids"]:
+        provider = FallbackProvider(
+            [provider]
+            + [build_provider(request.app, mid, "saved_chat") for mid in plan["fallback_ids"]]
+        )
     if plan and plan["mode"] != "single":
         provider = build_coordinated_provider(
             request.app,
@@ -72,7 +104,10 @@ async def get_provider(request: Request) -> ChatProvider:
             ),
             local_only=body.get("local_only") is True,
         )
-    if auto_selected:
+    if automatic:
+        provider.selection_mode = "automatic"
+        provider.selection_reason = plan["reason"]
+    elif auto_selected:
         provider.selection_mode = "automatic"
         task = body.get("task_hint")
         provider.selection_reason = (

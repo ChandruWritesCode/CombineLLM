@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 24 — automatic workspace routing
+
+Enable Automatic in Settings → Workspace defaults to let each saved chat choose a model per turn. A manual selection in chat overrides the default for one message.
+
 ## Phase 23 — monthly spending controls
 
 Set optional monthly USD ceilings for the workspace or a saved model. Routing profiles also check whether the selected combination can fit the remaining calls and estimated cost.

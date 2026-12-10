@@ -8,7 +8,7 @@ let selected = null,
 let viewVersion = 0;
 let modelConnections = [],
   workspacePreferences = {};
-let autoReady = false, autoSuggestionName = "", autoSuggestionId = "";
+let autoSummary = "";
 let profileReady = false, profilePreviewVersion = 0;
 let profileBudgetModels = [];
 const rawMessageIds = new Set();
@@ -17,17 +17,21 @@ function updateJumpButton() {
   const distance = thread.scrollHeight - thread.scrollTop - thread.clientHeight;
   $("jump-latest").hidden = !$("messages").children.length || distance < 250;
 }
+function singleCallOnly() {
+  return $("routing-profile").selectedOptions[0]?.dataset.single === "true";
+}
 async function refreshProfilePreview() {
   const version = ++profilePreviewVersion;
   const name = $("routing-profile").value;
   profileBudgetModels = [];
-  if (!$("auto-select").checked || !name) {
+  if (!$("auto-select").checked) {
     profileReady = false;
-    $("profile-preview").textContent = name ? "Enable automatic choice to use this profile." : "Standard automatic choice makes one provider call.";
+    $("profile-preview").textContent = name ? "Enable automatic choice to use this profile." : "Choose Automatic to preview the route.";
     controls();
     refreshBudgets();
     return;
   }
+  autoSummary = "Checking…";
   $("profile-preview").textContent = "Checking the plan…";
   profileReady = false;
   controls();
@@ -35,14 +39,18 @@ async function refreshProfilePreview() {
   if (selected) params.set("conversation_id", selected);
   if ($("task-hint").value) params.set("task_hint", $("task-hint").value);
   try {
-    const plan = await api(`/routing/preview?${params}`);
+    const plan = name ? await api(`/routing/preview?${params}`) : await api("/routing/automatic/preview", {
+      method: "POST", body: JSON.stringify({content: $("prompt").value, conversation_id: selected, local_only: $("local-only").checked, single_only: singleCallOnly(), task_hint: $("task-hint").value || null})
+    });
     if (version !== profilePreviewVersion) return;
     profileReady = true;
+    autoSummary = plan.primary_name;
     profileBudgetModels = [plan.primary_model_id, plan.collaborator_model_id].filter(Boolean);
-    $("profile-preview").textContent = `${plan.primary_name}${plan.collaborator_name ? ` + ${plan.collaborator_name}` : ""} · ${plan.calls} call${plan.calls === 1 ? "" : "s"} · ${plan.estimated_cost_usd == null ? "cost unknown" : `$${Number(plan.estimated_cost_usd).toFixed(6)} estimated`}${plan.max_estimated_cost_usd == null ? "" : ` · $${plan.max_estimated_cost_usd} limit`}. Estimate and quota signals are advisory.`;
+    $("profile-preview").textContent = `${plan.primary_name}${plan.collaborator_name ? ` + ${plan.collaborator_name}` : ""} · ${plan.calls} call${plan.calls === 1 ? "" : "s"} · ${plan.estimated_cost_usd == null ? "cost unknown" : `$${Number(plan.estimated_cost_usd).toFixed(6)} estimated`}${plan.max_estimated_cost_usd == null ? "" : ` · $${plan.max_estimated_cost_usd} limit`}. ${plan.reason || ""} ${plan.fallback_names?.length ? "Fallback order: " + plan.fallback_names.join(" → ") + ". Additional attempts can use credits." : ""}`;
   } catch (error) {
     if (version !== profilePreviewVersion) return;
-    $("profile-preview").textContent = `Profile unavailable: ${error.message}`;
+    autoSummary = "Route unavailable · expand for details";
+    $("profile-preview").textContent = `Route unavailable: ${error.message}`;
   }
   controls();
   refreshBudgets();
@@ -78,7 +86,7 @@ async function refreshBudgets() {
     if (version !== budgetRefresh) return;
     let budgetModels = [$("chat-model").value];
     if ($("auto-select").checked) {
-      budgetModels = $("routing-profile").value ? profileBudgetModels : [autoSuggestionId];
+      budgetModels = profileBudgetModels;
     } else if ($("coordination-mode").value && $("collaborator-model").value) {
       budgetModels.push($("collaborator-model").value);
     }
@@ -103,11 +111,6 @@ async function loadRecommendations() {
   if ($("task-hint").value) params.set("task_hint", $("task-hint").value);
   const data = await api(`/recommendations?${params}`);
   if (version !== recommendationRefresh) return;
-  autoReady = !!data.suggested_model_id;
-  autoSuggestionId = data.suggested_model_id || "";
-  autoSuggestionName = data.models.find(m => m.model_id === data.suggested_model_id)?.name || "";
-  controls();
-  refreshBudgets();
   $("recommendations").replaceChildren();
   if (!data.models.length) {
     const empty = document.createElement("p");
@@ -133,6 +136,9 @@ async function loadRecommendations() {
     choose.disabled = !model.eligible || sending || !!activeMessage;
     choose.onclick = () => {
       if (sending || activeMessage) return;
+      $("auto-select").checked = false;
+      $("coordination-mode").value = "";
+      $("use-fallback").checked = false;
       $("chat-model").value = model.model_id;
       $("chat-model").dispatchEvent(new Event("change"));
       notice(`${model.name} selected. No prompt was sent.`);
@@ -143,17 +149,16 @@ async function loadRecommendations() {
 }
 function controls() {
   const automatic = $("auto-select").checked;
-  providerReady = automatic ? ($("routing-profile").value ? profileReady : autoReady) : !!modelConnections.find(
+  providerReady = automatic ? profileReady : !!modelConnections.find(
     (m) => m.id === $("chat-model").value && m.enabled,
   );
   $("chat-model").disabled = sending || !!activeMessage || automatic;
   $("auto-select").disabled = sending || !!activeMessage;
-  $("task-hint").disabled = sending || !!activeMessage || !automatic;
+  $("task-hint").disabled = sending || !!activeMessage || !automatic || (!singleCallOnly() && !$("routing-profile").value);
   $("routing-profile").disabled = sending || !!activeMessage || !automatic;
-  $("auto-description").textContent = automatic
-    ? $("routing-profile").value ? "The saved profile plans eligible models when you send. Review the preview below." : autoReady ? `Current suggestion: ${autoSuggestionName}. The app checks again when you send and makes one provider request.`
-      : "No eligible model is available. Check model settings, cooldowns, or local-only mode."
-    : "Uses local comparison at send time, then makes one provider request. You can review the current suggestion below.";
+  $("auto-description").textContent = automatic ? "The route is checked again when you send." : "Select a model or enable Automatic.";
+  $("manual-override").hidden = !automatic;
+  $("manual-override").disabled = sending || !!activeMessage;
   $("local-only").disabled = sending || !!activeMessage;
   const coordinating = !!$("coordination-mode").value;
   $("coordination-mode").disabled = sending || !!activeMessage || automatic || modelConnections.filter(m => m.enabled).length < 2;
@@ -165,14 +170,14 @@ function controls() {
   );
   const fallbackIds = workspacePreferences.fallback_model_ids || [];
   $("use-fallback").disabled = sending || !!activeMessage || !fallbackIds.length || coordinating || automatic;
-  $("provider-state").textContent = automatic ? ($("routing-profile").value || "Automatic choice for one message") : coordinating
+  $("provider-state").textContent = automatic ? ($("routing-profile").value || "Automatic") : coordinating
     ? ($("coordination-mode").value === "review" ? "Draft + review" : "Split + synthesize")
     : $("use-fallback").checked ? "Ordered fallback enabled" : "Manual selection";
   const chosen = modelConnections.find(m => m.id === $("chat-model").value)?.name || "Choose a model";
-  $("routing-summary").textContent = automatic ? `Automatic · ${$("provider-state").textContent}` : `${chosen} · ${$("provider-state").textContent}`;
+  $("routing-summary").textContent = automatic ? `Auto · ${autoSummary}` : `${chosen} · ${$("provider-state").textContent}`;
   $("fallback-description").textContent = fallbackIds.length
     ? `After the selected model: ${fallbackIds.map(id => modelConnections.find(m => m.id === id)?.name || "Unavailable model").join(" → ")}. Enabling this can send history to each provider and use credits. No fallback after partial text.`
-    : "Manual selection only. Configure an optional fallback order in Settings.";
+    : "For manual selection, configure an optional fallback order in Settings.";
   $("coordination-description").textContent = coordinating
     ? "The selected model writes the final answer. Both models receive conversation context; each step uses quota and is recorded in Usage. No automatic retry."
     : "Choose a second model to review a draft or work on a subtask. Each step uses provider quota and appears in Usage.";
@@ -280,24 +285,23 @@ function drawMessage(message) {
     actions.append(copy, raw);
     article.append(actions);
   }
-  if (message.role === "assistant" && message.selection_mode === "automatic") {
-    const selection = document.createElement("div");
-    selection.className = "message-meta";
-    selection.textContent = `Auto-selected: ${message.model || "model"}. ${message.selection_reason || ""}`;
-    article.append(selection);
-  }
   if (message.attempts?.length) {
     const attempts = document.createElement("details");
     const summary = document.createElement("summary");
-    summary.textContent = `Model attempts (${message.attempts.length})`;
+    summary.textContent = `Response details · ${message.attempts.length} attempt${message.attempts.length === 1 ? "" : "s"}`;
     attempts.append(summary);
+    if (message.selection_reason) {
+      const reason = document.createElement("p");
+      reason.textContent = message.selection_reason;
+      attempts.append(reason);
+    }
     for (const attempt of message.attempts) {
       const line = document.createElement("p");
       const stage = attempt.source?.startsWith("coordination_")
         ? attempt.source.replace("coordination_", "").replaceAll("_", " ") + " · " : "";
       line.textContent = `${attempt.attempt_number}. ${stage}${attempt.label} (${attempt.model}): ${attempt.status}${attempt.error_code ? " — " + attempt.error_code.replaceAll("_", " ") : ""}`;
       attempts.append(line);
-      if (message.coordination_mode) {
+      {
         const usage = document.createElement("small");
         const tokens = attempt.total_tokens == null ? "tokens unknown" : `${attempt.total_tokens} tokens`;
         const price = attempt.estimated_cost_usd == null ? "cost unknown" : `$${Number(attempt.estimated_cost_usd).toFixed(6)} estimated`;
@@ -414,7 +418,7 @@ function attach(conversationId, messageId) {
     closeStream();
     activeMessage = null;
     controls();
-    refreshBudgets();
+    refreshProfilePreview();
     if ($("model-guide").open) loadRecommendations().catch((e) => notice(e.message));
     listChats().catch((e) => notice(e.message));
   });
@@ -433,6 +437,14 @@ function attach(conversationId, messageId) {
     if (stream === source) notice();
   };
 }
+function resetRouting() {
+  $("auto-select").checked = !!workspacePreferences.automatic_default;
+  $("routing-profile").value = "";
+  if ($("auto-select").checked) {
+    $("coordination-mode").value = "";
+    $("use-fallback").checked = false;
+  }
+}
 async function openChat(id) {
   const version = ++viewVersion;
   const chat = await api(`/conversations/${id}`);
@@ -440,7 +452,7 @@ async function openChat(id) {
   closeStream();
   if (selected !== id) {
     $("use-fallback").checked = false;
-    $("auto-select").checked = false;
+    resetRouting();
     $("coordination-mode").value = "";
     $("collaborator-model").value = "";
   }
@@ -465,6 +477,7 @@ async function openChat(id) {
   $("messages").replaceChildren();
   $("welcome").hidden = !!chat.messages.length;
   chat.messages.forEach(drawMessage);
+  refreshProfilePreview();
   refreshBudgets();
   const running = chat.messages.find((m) => m.status === "streaming");
   if (running) attach(id, running.id);
@@ -529,12 +542,13 @@ $("composer").onsubmit = async (event) => {
     await api(`/conversations/${id}/messages`, {
       method: "POST",
       body: JSON.stringify({ content, model_id: $("auto-select").checked ? null : $("chat-model").value,
-        auto_select: $("auto-select").checked, task_hint: $("auto-select").checked ? $("task-hint").value || null : null,
+        automatic: $("auto-select").checked && !$("routing-profile").value && !singleCallOnly(),
+        auto_select: $("auto-select").checked && (!!$("routing-profile").value || singleCallOnly()), task_hint: $("auto-select").checked ? $("task-hint").value || null : null,
         routing_profile: $("auto-select").checked ? $("routing-profile").value || null : null,
         fallback: $("use-fallback").checked, local_only: $("local-only").checked,
         coordination: $("coordination-mode").value ? {mode: $("coordination-mode").value, collaborator_model_id: $("collaborator-model").value} : null }),
     });
-    $("auto-select").checked = false;
+    resetRouting();
     $("prompt").value = "";
     await openChat(id);
   } catch (e) {
@@ -631,6 +645,7 @@ $("action-form").onsubmit = async (event) => {
 document.querySelectorAll("[data-prompt]").forEach((button) => {
   button.onclick = () => {
     $("prompt").value = button.dataset.prompt;
+    $("prompt").dispatchEvent(new Event("input"));
     $("prompt").focus();
   };
 });
@@ -649,11 +664,16 @@ async function init() {
     for (const model of modelConnections.filter(m => m.enabled))
       $("collaborator-model").append(new Option(`${model.name} · ${model.model}`, model.id));
     $("chat-model").value = workspacePreferences.default_model_id || "";
-    $("routing-profile").replaceChildren(new Option("Standard automatic choice · 1 call", ""));
+    $("routing-profile").replaceChildren(new Option("Automatic · built-in routing", ""));
+    const single = new Option("Automatic · one call only", "");
+    single.dataset.single = "true";
+    $("routing-profile").append(single);
     for (const profile of workspacePreferences.routing_profiles || [])
       $("routing-profile").append(new Option(`${profile.name} · ${profile.mode}`, profile.name));
     if (!modelConnections.some((m) => m.enabled))
       notice("Add an enabled model in Settings to start chatting.");
+    resetRouting();
+    refreshProfilePreview();
     await listChats();
     const last = localStorage.getItem("combinellm-selected");
     if (last) {
@@ -676,12 +696,15 @@ $("auto-select").onchange = () => {
   if ($("auto-select").checked) {
     $("use-fallback").checked = false;
     $("coordination-mode").value = "";
-    autoReady = false;
-    autoSuggestionId = "";
-    loadRecommendations().catch((e) => notice(e.message));
+
   }
   refreshProfilePreview();
   controls();
+};
+$("manual-override").onclick = () => {
+  $("auto-select").checked = false;
+  refreshProfilePreview();
+  $("chat-model").focus();
 };
 $("routing-profile").onchange = refreshProfilePreview;
 $("model-guide").ontoggle = () => {
@@ -689,17 +712,15 @@ $("model-guide").ontoggle = () => {
 };
 $("refresh-recommendations").onclick = () => loadRecommendations().catch((e) => notice(e.message));
 $("local-only").onchange = () => {
-  if ($("auto-select").checked) { autoReady = false; autoSuggestionId = ""; }
   controls();
   refreshProfilePreview();
-  if ($("model-guide").open || $("auto-select").checked)
+  if ($("model-guide").open)
     loadRecommendations().catch((e) => notice(e.message));
 };
 $("task-hint").onchange = () => {
-  if ($("auto-select").checked) { autoReady = false; autoSuggestionId = ""; }
   controls();
   refreshProfilePreview();
-  if ($("model-guide").open || $("auto-select").checked)
+  if ($("model-guide").open)
     loadRecommendations().catch((e) => notice(e.message));
 };
 $("coordination-mode").onchange = () => {
@@ -716,7 +737,7 @@ $("chat-model").onchange = () => {
 };
 let previewTimer;
 $("prompt").addEventListener("input", () => {
-  if (!$("routing-profile").value || !$("auto-select").checked) return;
+  if (!$("auto-select").checked) return;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(refreshProfilePreview, 300);
 });

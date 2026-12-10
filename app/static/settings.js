@@ -174,6 +174,8 @@ async function load() {
     if (model.enabled)
       $("default-model").append(new Option(model.name, model.id));
   }
+  $("automatic-default").checked = !!preferences.automatic_default;
+  $("automatic-multi").checked = !!preferences.automatic_multi_model;
   $("default-model").value = preferences.default_model_id || "";
   $("default-tokens").value = preferences.max_output_tokens;
   $("workspace-spend-limit").value = preferences.monthly_spend_limit_usd ?? "";
@@ -315,6 +317,8 @@ $("defaults-form").onsubmit = async (event) => {
         monthly_request_limit: $("workspace-request-limit").value ? Number($("workspace-request-limit").value) : null,
         budget_warning_percent: Number($("budget-warning").value),
         fallback_model_ids: [1, 2, 3].map(i => $(`fallback-${i}`).value).filter(Boolean),
+        automatic_default: $("automatic-default").checked,
+        automatic_multi_model: $("automatic-multi").checked,
         default_model_id: $("default-model").value || null,
         max_output_tokens: Number($("default-tokens").value),
         system_prompt: $("default-system").value,

@@ -140,3 +140,91 @@ def test_schema_seven_preserves_conversations(tmp_path):
     assert upgraded.get(cid)["title"] == "Keep this"
     with upgraded.connect() as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 8
+
+
+def test_workspace_automatic_retries_and_attributes_turn(monkeypatch):
+    from app.providers.base import ProviderError
+
+    class UnavailableFirst(FakeModel):
+        async def stream(self, request):
+            if self.model == "a":
+                self.calls.append("a")
+                raise ProviderError("provider_rate_limited", "Try later", 429)
+            async for event in super().stream(request):
+                yield event
+
+    FakeModel.calls = []
+    monkeypatch.setattr("app.model_api.APIProvider", UnavailableFirst)
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        ids = {}
+        for name, endpoint, fallback in [
+            ("a", "http://localhost:9999/v1", True),
+            ("b", "http://localhost:9999/v1", False),
+            ("c", "https://example.com/v1", True),
+            ("d", "http://localhost:9999/v1", True),
+        ]:
+            model = client.post(
+                "/api/v1/models",
+                json={
+                    "name": name,
+                    "model": name,
+                    "kind": "compatible",
+                    "base_url": endpoint,
+                    "allow_fallback": fallback,
+                },
+            )
+            model.raise_for_status()
+            ids[name] = model.json()["id"]
+        client.put("/api/v1/settings", json={"automatic_default": True}).raise_for_status()
+        cid = client.post("/api/v1/conversations", json={}).json()["id"]
+        turn = {"content": "Hello", "local_only": True}
+        plan = client.post(
+            "/api/v1/routing/automatic/preview", json={**turn, "conversation_id": cid}
+        ).json()
+        assert plan["primary_model_id"] == ids["a"]
+        assert plan["fallback_ids"] == [ids["d"]]
+        assert plan["estimated_cost_usd"] is None
+        assert FakeModel.calls == []
+        path = f"/api/v1/conversations/{cid}/messages"
+        client.post(path, json=turn).raise_for_status()
+        answer = wait_for_answer(client, cid)
+        assert answer["model_id"] == ids["d"]
+        assert [a["status"] for a in answer["attempts"]] == ["failed", "complete"]
+        assert answer["selection_mode"] == "automatic"
+        assert FakeModel.calls == ["a", "d"]
+        client.post(path, json={**turn, "model_id": ids["b"]}).raise_for_status()
+        assert wait_for_answer(client, cid)["selection_mode"] == "manual"
+        client.post(path, json=turn).raise_for_status()
+        assert wait_for_answer(client, cid)["selection_mode"] == "automatic"
+
+
+def test_automatic_review_requires_opt_in_and_capacity(monkeypatch):
+    FakeModel.calls = []
+    monkeypatch.setattr("app.model_api.APIProvider", FakeModel)
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        for name in ("a", "b"):
+            client.post(
+                "/api/v1/models",
+                json={
+                    "name": name,
+                    "model": name,
+                    "kind": "compatible",
+                    "base_url": "http://localhost:9999/v1",
+                },
+            ).raise_for_status()
+        url = "/api/v1/routing/automatic/preview"
+        turn = {"content": "Please review my draft"}
+        assert client.post(url, json=turn).json()["calls"] == 1
+        client.put("/api/v1/settings", json={"automatic_multi_model": True}).raise_for_status()
+        assert client.post(url, json=turn).json()["calls"] == 3
+        single = client.post(url, json={**turn, "single_only": True}).json()
+        assert single["calls"] == 1 and single["fallback_ids"] == []
+        assert client.post(url, json={"content": "Hello"}).json()["calls"] == 1
+        client.put(
+            "/api/v1/settings", json={"automatic_multi_model": True, "monthly_request_limit": 1}
+        ).raise_for_status()
+        assert client.post(url, json=turn).json()["calls"] == 1
+        client.put("/api/v1/settings", json={"monthly_spend_limit_usd": "1"}).raise_for_status()
+        blocked = client.post(url, json=turn)
+        assert blocked.status_code == 422 and "ceiling" in blocked.text
+        assert FakeModel.calls == []

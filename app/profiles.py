@@ -1,13 +1,16 @@
 """Explicit routing profiles and bounded multi-model preflight."""
 
+import re
 from decimal import Decimal
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from pydantic import BaseModel, Field, StrictBool
 
+from app.connections import RoutingProfile
 from app.limits import current_limits
 from app.recommendations import compare_models
-from app.spending import current_spending
+from app.spending import current_spending, estimated_charge
 
 router = APIRouter(prefix="/api/v1", tags=["routing"])
 
@@ -98,9 +101,14 @@ def _choose_plan(profile, eligible, by_id, spending, workspace_prompt, input_cha
     )
 
 
+def unavailable_reason(comparison):
+    reasons = sorted({reason for m in comparison["models"] for reason in m["blocked_reasons"]})
+    return ". ".join(reasons) or "Enable a model in Settings to use automatic routing."
+
+
 def prepare_profile(app, name, conversation_id, content, task_hint=None, local_only=False):
     registry = app.state.connections
-    profile = find_profile(registry, name)
+    profile = name if isinstance(name, RoutingProfile) else find_profile(registry, name)
     if conversation_id:
         registry.store.get(conversation_id)
         input_chars = registry.store.context_chars(conversation_id, content)
@@ -122,7 +130,7 @@ def prepare_profile(app, name, conversation_id, content, task_hint=None, local_o
     )
     eligible = [item for item in comparison["models"] if item["eligible"]]
     if not eligible:
-        raise HTTPException(422, "No eligible model is available for this routing profile")
+        raise HTTPException(422, unavailable_reason(comparison))
     if profile.mode != "single" and len(eligible) < 2:
         raise HTTPException(422, "A coordinated profile needs two eligible model connections")
     primary, collaborator, estimate = _choose_plan(
@@ -171,4 +179,99 @@ async def preview(
         "x" * input_chars,
         task_hint,
         local_only,
+    )
+
+
+class AutomaticPreview(BaseModel):
+    content: str = Field(default="", max_length=50000)
+    conversation_id: str | None = None
+    local_only: StrictBool = False
+    single_only: StrictBool = False
+    task_hint: Literal["general", "code", "writing", "analysis"] | None = None
+
+
+def automatic_plan(app, conversation_id, content, local_only, *, single_only=False, task_hint=None):
+    registry = app.state.connections
+    prefs = registry.preferences()
+    task = None
+    for hint, words in (
+        ("code", r"code|debug|function|python|javascript|sql"),
+        ("writing", r"write|draft|rewrite|essay"),
+        ("analysis", r"analyze|analyse|compare|evaluate"),
+    ):
+        if re.search(r"\b(?:" + words + r")\b", content, re.I):
+            task = hint
+            break
+    if single_only:
+        task = task_hint
+    wants_review = (
+        not single_only
+        and prefs.automatic_multi_model
+        and re.search(r"\b(review|critique|proofread|double.check)\b", content, re.I)
+    )
+    if wants_review:
+        try:
+            plan = prepare_profile(
+                app,
+                RoutingProfile(name="Automatic", mode="review", max_calls=3),
+                conversation_id,
+                content,
+                task,
+                local_only,
+            )
+        except HTTPException as exc:
+            if exc.status_code != 422:
+                raise
+        else:
+            return {
+                **plan,
+                "fallback_ids": [],
+                "reason": "The first model drafts and revises. The second reviews.",
+            }
+
+    chars = (
+        registry.store.context_chars(conversation_id, content) if conversation_id else len(content)
+    )
+    comparison = compare_models(app, local_only, task, chars)
+    eligible = [m for m in comparison["models"] if m["eligible"]]
+    if not eligible:
+        raise HTTPException(422, unavailable_reason(comparison))
+    first = eligible[0]
+    configs = {c["id"]: c for c in registry.list()}
+    backups = [m for m in eligible[1:] if configs[m["model_id"]].get("allow_fallback", True)][:3]
+    if single_only:
+        backups = []
+    config = configs[first["model_id"]]
+    estimate = estimated_charge(
+        first["required_chars"] + 64,
+        config["max_output_tokens"],
+        config.get("input_price_per_million"),
+        config.get("output_price_per_million"),
+    )
+    return {
+        "mode": "single",
+        "calls": 1,
+        "primary_model_id": first["model_id"],
+        "primary_name": first["name"],
+        "collaborator_model_id": None,
+        "collaborator_name": None,
+        "estimated_cost_usd": str(estimate) if estimate is not None else None,
+        "fallback_ids": [m["model_id"] for m in backups],
+        "fallback_names": [m["name"] for m in backups],
+        "reason": (
+            f"Selected {first['name']} for {task or 'general use'} "
+            "using local outcomes and configured prices."
+        ),
+    }
+
+
+@router.post("/routing/automatic/preview")
+async def preview_automatic(body: AutomaticPreview, request: Request):
+    return automatic_plan(
+        request.app,
+        body.conversation_id,
+        body.content,
+        body.local_only,
+        single_only=body.single_only,
+        task_hint=body.task_hint,
     )

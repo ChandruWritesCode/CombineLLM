@@ -85,6 +85,7 @@ def compare_models(
             reasons.append("Workspace monthly request ceiling reached")
         if model_limit["reached"]:
             reasons.append("Model monthly request ceiling reached")
+        blockers = reasons.copy()
         if budget["status"] in {"warning", "exceeded"}:
             reasons.append(f"Manual budget {budget['status']}")
         if budget["unknown_cost_requests"]:
@@ -101,7 +102,8 @@ def compare_models(
             else:
                 reasons.append(f"No user-labeled {task_hint} strength")
         if context_too_small:
-            reasons.append(f"User-entered context limit below {required_chars} characters")
+            blockers.append(f"User-entered context limit below {required_chars} characters")
+            reasons.append(blockers[-1])
         elif input_chars and context_limit is None:
             reasons.append("Context limit is unknown")
         spend_blocked = False
@@ -119,7 +121,15 @@ def compare_models(
                     or expected > Decimal(scope["remaining_usd"])
                 ):
                     spend_blocked = True
-                    reasons.append("Current estimated spend ceiling cannot cover this request")
+                    reason = (
+                        "Enter model prices in Settings to use a spending ceiling"
+                        if expected is None
+                        else "Monthly spend is unknown for earlier attempts"
+                        if scope["remaining_usd"] is None
+                        else "Current estimated spend ceiling cannot cover this request"
+                    )
+                    blockers.append(reason)
+                    reasons.append(reason)
                     break
         eligible = (
             not spend_blocked
@@ -141,6 +151,7 @@ def compare_models(
                 "required_chars": required_chars,
                 "quota_warning": quota_warning,
                 "eligible": eligible,
+                "blocked_reasons": blockers,
                 "cooldown_seconds": cooldown,
                 "budget_status": budget["status"],
                 "request_limit": model_limit["limit"],

@@ -40,6 +40,7 @@ class Turn(BaseModel):
     fallback: StrictBool = False
     local_only: StrictBool = False
     coordination: Coordination | None = None
+    automatic: StrictBool | None = None
     auto_select: StrictBool = False
     task_hint: Literal["general", "code", "writing", "analysis"] | None = None
     routing_profile: str | None = Field(default=None, min_length=1, max_length=40)
