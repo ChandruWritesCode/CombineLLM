@@ -386,7 +386,15 @@ function drawMessage(message) {
   if (message.attempts?.length) {
     const attempts = document.createElement("details");
     const summary = document.createElement("summary");
+    const last = message.attempts[message.attempts.length - 1];
+    const usedBackup = !message.coordination_mode && message.attempts.length > 1;
+    const delivered = message.status === "complete" && last.status === "complete";
     summary.textContent = `Response details · ${message.attempts.length} attempt${message.attempts.length === 1 ? "" : "s"}`;
+    if (usedBackup && delivered) {
+      summary.textContent += ` · Answered by ${last.label || last.model} (backup ${last.attempt_number - 1})`;
+    } else if (usedBackup && message.status === "failed") {
+      summary.textContent += " · No completed answer";
+    }
     attempts.append(summary);
     if (message.selection_reason) {
       const reason = document.createElement("p");
@@ -403,7 +411,7 @@ function drawMessage(message) {
         const usage = document.createElement("small");
         const tokens = attempt.total_tokens == null ? "tokens unknown" : `${attempt.total_tokens} tokens`;
         const price = attempt.estimated_cost_usd == null ? "cost unknown" : `$${Number(attempt.estimated_cost_usd).toFixed(6)} estimated`;
-        usage.textContent = `${tokens} · ${price}`;
+        usage.textContent = attempt.status === "skipped" ? "Skipped before contacting the provider" : `${tokens} · ${price}`;
         attempts.append(usage);
         const step = message.steps?.find(s => s.step_number === attempt.attempt_number);
         if (step) {
@@ -418,11 +426,18 @@ function drawMessage(message) {
         }
       }
     }
-    const knownCosts = message.attempts.filter(a => a.estimated_cost_usd !== null);
-    const unknownCosts = message.attempts.length - knownCosts.length;
+    const attempted = message.attempts.filter(a => a.status !== "skipped");
+    const knownCosts = attempted.filter(a => a.estimated_cost_usd != null);
+    const unknownCosts = attempted.length - knownCosts.length;
     const cost = knownCosts.reduce((sum, a) => sum + Number(a.estimated_cost_usd), 0);
     const total = document.createElement("p");
-    total.textContent = `Estimated cost: $${cost.toFixed(6)}${unknownCosts ? ` · ${unknownCosts} step(s) with unknown cost` : ""}. Rate this answer to track quality.`;
+    if (!unknownCosts) {
+      total.textContent = `Estimated cost: $${cost.toFixed(6)}.`;
+    } else if (!knownCosts.length) {
+      total.textContent = "Estimated cost unknown.";
+    } else {
+      total.textContent = `Known cost: $${cost.toFixed(6)} · ${unknownCosts} unpriced attempt${unknownCosts === 1 ? "" : "s"}.`;
+    }
     attempts.append(total);
     article.append(attempts);
   }

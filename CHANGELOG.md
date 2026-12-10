@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 39 — fallback outcomes in chat
+
+After a backup delivers an answer, the collapsed Response details row names the connection and its backup position. Expand the row to inspect the primary and each subsequent attempt.
+
 ## Phase 38 — fallback cost preview
 
 Open Model & routing with built-in Automatic enabled to see the primary estimate and the combined estimate if every listed backup runs.
