@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 30 — conversation search shortcut
+
+Press **Ctrl+K** (Mac: **⌘K**) to focus conversation search and select the current query.
+
 ## Phase 29 — open the matching message
 
 Select a sidebar search result with an excerpt to move directly to that saved message. A visible focus outline marks the destination.

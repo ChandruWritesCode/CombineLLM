@@ -242,6 +242,16 @@ let selectedPinned = false;
 let changingPin = false;
 let chatListVersion = 0;
 let chatSearchTimer;
+document.addEventListener("keydown", (event) => {
+  if (event.defaultPrevented || event.isComposing || event.altKey || event.shiftKey ||
+      !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" ||
+      document.querySelector("dialog[open]")) return;
+  event.preventDefault();
+  const search = $("chat-search");
+  if (!search.getClientRects().length) $("mobile-menu-toggle").click();
+  search.focus();
+  search.select();
+});
 $("chat-search").addEventListener("input", () => {
   ++chatListVersion;
   clearTimeout(chatSearchTimer);

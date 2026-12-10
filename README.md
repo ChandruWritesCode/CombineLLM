@@ -1,7 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 29 — open the matching message.**
+**Current release: Phase 30 — conversation search shortcut.**
+
+Press **Ctrl+K** (Mac: **⌘K**) to focus conversation search and select the current query. [Phase 30 guide](docs/PHASE_30.md).
 
 Select a sidebar search result with an excerpt to move directly to that saved message. A visible focus outline marks the destination. [Phase 29 guide](docs/PHASE_29.md).
 Search results now show a short excerpt from the earliest saved message containing your search text. The label identifies who wrote it. [Phase 28 guide](docs/PHASE_28.md).
