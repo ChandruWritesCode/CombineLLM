@@ -6,6 +6,40 @@ let selected = null,
   sending = false,
   providerReady = false;
 let viewVersion = 0;
+const draftMemory = new Map();
+function saveDraft(id, value) {
+  const key = "combinellm-draft:" + (id || "new");
+  if (value) draftMemory.set(key, value);
+  else draftMemory.delete(key);
+  try {
+    if (value) sessionStorage.setItem(key, value);
+    else sessionStorage.removeItem(key);
+  } catch {
+    // The in-memory draft remains usable if tab storage is full or unavailable.
+  }
+}
+function readDraft(id) {
+  const key = "combinellm-draft:" + (id || "new");
+  if (draftMemory.has(key)) return draftMemory.get(key);
+  try { return sessionStorage.getItem(key) || ""; }
+  catch { return ""; }
+}
+function rememberChat(id) {
+  if (id) localStorage.setItem("combinellm-selected", id);
+  else localStorage.removeItem("combinellm-selected");
+  try { sessionStorage.setItem("combinellm-current", id || ""); } catch {}
+}
+function lastChat() {
+  try {
+    const current = sessionStorage.getItem("combinellm-current");
+    if (current !== null) return current;
+  } catch {}
+  return localStorage.getItem("combinellm-selected");
+}
+function adoptNewDraft(id, draft) {
+  saveDraft(id, draft);
+  saveDraft(null, "");
+}
 let modelConnections = [],
   workspacePreferences = {};
 let autoSummary = "";
@@ -376,6 +410,7 @@ function drawMessage(message) {
     reuse.textContent = "Reuse prompt";
     reuse.onclick = () => {
       $("prompt").value = message.content;
+      $("prompt").dispatchEvent(new Event("input"));
       $("prompt").focus();
     };
     article.append(reuse);
@@ -451,6 +486,7 @@ async function openChat(id) {
   if (version !== viewVersion) return;
   closeStream();
   if (selected !== id) {
+    $("prompt").value = readDraft(id);
     $("use-fallback").checked = false;
     resetRouting();
     $("coordination-mode").value = "";
@@ -461,7 +497,7 @@ async function openChat(id) {
   $("mobile-menu-toggle").setAttribute("aria-expanded", "false");
   $("mobile-menu-toggle").textContent = "☰ Chats & pages";
   activeMessage = null;
-  localStorage.setItem("combinellm-selected", id);
+  rememberChat(id);
   $("chat-title").textContent = chat.title;
   $("chat-model").value =
     chat.model_id || workspacePreferences.default_model_id || "";
@@ -492,6 +528,7 @@ $("new-chat").onclick = async () => {
       method: "POST",
       body: JSON.stringify({}),
     });
+    adoptNewDraft(chat.id, selected ? readDraft(null) : $("prompt").value);
     await openChat(chat.id);
     $("prompt").focus();
     notice();
@@ -528,7 +565,8 @@ $("import-file").onchange = async () => {
 };
 $("composer").onsubmit = async (event) => {
   event.preventDefault();
-  const content = $("prompt").value.trim();
+  const submitted = $("prompt").value;
+  const content = submitted.trim();
   if (!content || sending || activeMessage || !providerReady) return;
   sending = true;
   controls();
@@ -536,7 +574,9 @@ $("composer").onsubmit = async (event) => {
   try {
     if (!selected) {
       const chat = await api("/conversations", { method: "POST", body: "{}" });
+      adoptNewDraft(chat.id, $("prompt").value);
       selected = chat.id;
+      rememberChat(chat.id);
     }
     const id = selected;
     await api(`/conversations/${id}/messages`, {
@@ -549,7 +589,10 @@ $("composer").onsubmit = async (event) => {
         coordination: $("coordination-mode").value ? {mode: $("coordination-mode").value, collaborator_model_id: $("collaborator-model").value} : null }),
     });
     resetRouting();
-    $("prompt").value = "";
+    if ($("prompt").value === submitted) {
+      $("prompt").value = "";
+      saveDraft(id, "");
+    }
     await openChat(id);
   } catch (e) {
     notice(e.message);
@@ -623,9 +666,13 @@ $("action-form").onsubmit = async (event) => {
       await api(`/conversations/${id}`, { method: "DELETE" });
       closeStream();
       ++viewVersion;
+      saveDraft(id, "");
       selected = null;
+      $("prompt").value = readDraft(null);
       activeMessage = null;
-      localStorage.removeItem("combinellm-selected");
+      rememberChat(null);
+      resetRouting();
+      refreshProfilePreview();
       $("messages").replaceChildren();
       updateJumpButton();
       $("welcome").hidden = false;
@@ -650,6 +697,8 @@ document.querySelectorAll("[data-prompt]").forEach((button) => {
   };
 });
 async function init() {
+  $("prompt").value = readDraft(null);
+  $("prompt").readOnly = true;
   try {
     [modelConnections, workspacePreferences] = await Promise.all([
       api("/models"),
@@ -675,17 +724,18 @@ async function init() {
     resetRouting();
     refreshProfilePreview();
     await listChats();
-    const last = localStorage.getItem("combinellm-selected");
+    const last = lastChat();
     if (last) {
       try {
         await openChat(last);
       } catch {
-        localStorage.removeItem("combinellm-selected");
+        rememberChat(null);
       }
     }
   } catch (e) {
     notice(`Unable to load the workspace: ${e.message}`);
   }
+  $("prompt").readOnly = false;
   controls();
   refreshBudgets();
 }
@@ -737,6 +787,7 @@ $("chat-model").onchange = () => {
 };
 let previewTimer;
 $("prompt").addEventListener("input", () => {
+  saveDraft(selected, $("prompt").value);
   if (!$("auto-select").checked) return;
   clearTimeout(previewTimer);
   previewTimer = setTimeout(refreshProfilePreview, 300);

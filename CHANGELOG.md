@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 25 — conversation drafts
+
+Keep an unfinished message with its conversation as you move between chats, visit Settings, or reload the page in the same browser tab.
+
 ## Phase 24 — automatic workspace routing
 
 Enable Automatic in Settings → Workspace defaults to let each saved chat choose a model per turn. A manual selection in chat overrides the default for one message.

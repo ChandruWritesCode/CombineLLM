@@ -59,6 +59,8 @@ Each phase should leave the application runnable.
 
 24. **Automatic workspace routing (implemented).** [Phase guide](PHASE_24.md).
 
+25. **Conversation drafts (implemented).** [Phase guide](PHASE_25.md).
+
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do
 not automatically grant API access. See [Phase 4](PHASE_4.md),
