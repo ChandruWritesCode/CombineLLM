@@ -84,10 +84,15 @@ async function loadDiagnostics() {
     $("diagnostics-status").textContent = `Local status unavailable: ${error.message}`;
   }
 }
-async function load() {
-  [models, preferences] = await Promise.all([api("/models"), api("/settings")]);
+function renderConnections() {
+  const query = $("connection-search").value.trim().toLowerCase();
+  const status = $("connection-status").value;
+  const visible = models.filter(model =>
+    (!status || model.enabled === (status === "enabled")) &&
+    [model.name, model.model, model.kind, ...(model.task_tags || [])]
+      .some(field => field.toLowerCase().includes(query))
+  );
   $("model-list").replaceChildren();
-  $("default-model").replaceChildren(new Option("Choose in chat", ""));
   if (!models.length)
     $("model-list").append(
       node(
@@ -96,7 +101,9 @@ async function load() {
         "empty-list",
       ),
     );
-  for (const model of models) {
+  if (models.length && !visible.length)
+    $("model-list").append(node("p", "No connections match these filters.", "empty-list"));
+  for (const model of visible) {
     const card = node("article", null, "model-card");
     const heading = node("div");
     heading.append(
@@ -171,6 +178,15 @@ async function load() {
     );
     card.append(heading, actions);
     $("model-list").append(card);
+  }
+}
+$("connection-search").oninput = renderConnections;
+$("connection-status").onchange = renderConnections;
+async function load() {
+  [models, preferences] = await Promise.all([api("/models"), api("/settings")]);
+  renderConnections();
+  $("default-model").replaceChildren(new Option("Choose in chat", ""));
+  for (const model of models) {
     if (model.enabled)
       $("default-model").append(new Option(model.name, model.id));
   }

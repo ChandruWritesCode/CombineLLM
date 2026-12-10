@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 46 — open a day’s requests.**
+**Current release: Phase 47 — find saved model connections.**
 
+In Settings, search your saved connections by display name, provider kind, model ID or task tag. Combine the search with Enabled or Disabled to narrow the list. [Phase 47 guide](docs/PHASE_47.md).
 Select a date in Daily usage (UTC) to open its recent requests. Use browser Back to return to your original report. [Phase 46 guide](docs/PHASE_46.md).
 Expand Daily usage (UTC) to compare activity across days for the applied date, model, attempt type and outcome filters. [Phase 45 guide](docs/PHASE_45.md).
 Choose Today, Last 7 days, or Month to date on Usage statistics to apply an inclusive UTC date range with the current model, attempt type, and outcome filters. [Phase 44 guide](docs/PHASE_44.md).

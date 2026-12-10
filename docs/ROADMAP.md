@@ -103,6 +103,8 @@ Each phase should leave the application runnable.
 
 46. **Open a day’s requests (implemented).** [Phase guide](PHASE_46.md).
 
+47. **Find saved model connections (implemented).** [Phase guide](PHASE_47.md).
+
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do
 not automatically grant API access. See [Phase 4](PHASE_4.md),

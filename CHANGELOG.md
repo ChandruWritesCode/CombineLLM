@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 47 — find saved model connections
+
+In Settings, search your saved connections by display name, provider kind, model ID or task tag. Combine the search with Enabled or Disabled to narrow the list.
+
 ## Phase 46 — open a day’s requests
 
 Select a date in Daily usage (UTC) to open its recent requests. Use browser Back to return to your original report.
