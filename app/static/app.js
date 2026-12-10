@@ -252,6 +252,19 @@ document.addEventListener("keydown", (event) => {
   search.focus();
   search.select();
 });
+$("chat-search").addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || event.isComposing) return;
+  event.preventDefault();
+  const search = $("chat-search");
+  if (search.value) {
+    search.value = "";
+    search.dispatchEvent(new Event("input"));
+    return;
+  }
+  if ($("mobile-menu-toggle").getClientRects().length &&
+      document.body.classList.contains("mobile-menu-open")) $("mobile-menu-toggle").click();
+  $("prompt").focus();
+});
 $("chat-search").addEventListener("input", () => {
   ++chatListVersion;
   clearTimeout(chatSearchTimer);

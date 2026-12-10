@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 31 — return from search to your draft
+
+Press Escape in conversation search to clear the query. Press Escape with an empty search field to return to the composer.
+
 ## Phase 30 — conversation search shortcut
 
 Press **Ctrl+K** (Mac: **⌘K**) to focus conversation search and select the current query.
