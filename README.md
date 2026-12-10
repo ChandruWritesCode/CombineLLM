@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 49 — safe connection status updates.**
+**Current release: Phase 50 — conflict-aware connection edits.**
 
+Settings checks that a model connection still matches the version you opened before saving a full edit. If another tab changes it, the editor keeps your input and reports a conflict. [Phase 50 guide](docs/PHASE_50.md).
 Enable or disable a saved model directly from its card. The action updates only its enabled flag, even when the list was opened before a later edit to the connection. [Phase 49 guide](docs/PHASE_49.md).
 Choose View usage on a saved model connection to open its filtered report. From the By model table, Edit connection opens that connection in Settings. [Phase 48 guide](docs/PHASE_48.md).
 In Settings, search your saved connections by display name, provider kind, model ID or task tag. Combine the search with Enabled or Disabled to narrow the list. [Phase 47 guide](docs/PHASE_47.md).

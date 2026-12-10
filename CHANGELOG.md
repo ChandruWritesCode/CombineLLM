@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 50 — conflict-aware connection edits
+
+Settings checks that a model connection still matches the version you opened before saving a full edit. If another tab changes it, the editor keeps your input and reports a conflict.
+
 ## Phase 49 — safe connection status updates
 
 Enable or disable a saved model directly from its card. The action updates only its enabled flag, even when the list was opened before a later edit to the connection.

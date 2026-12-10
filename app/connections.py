@@ -1,5 +1,6 @@
 """Model connection configuration and encrypted server-side credential storage."""
 
+import hashlib
 import ipaddress
 import json
 import os
@@ -196,22 +197,32 @@ class Connections:
             )
         return prefs
 
-    def list(self):
+    def list(self, with_revision=False):
         with self.store.connect() as db:
             return [
-                self.public(row)
+                self.public(row, with_revision)
                 for row in db.execute("SELECT * FROM model_connections ORDER BY created_at,id")
             ]
 
     @staticmethod
-    def public(row):
-        return {
+    def public(row, with_revision=False):
+        result = {
             **json.loads(row["config"]),
             "id": row["id"],
             "has_key": bool(row["credential"]),
             "auth_method": row["auth_method"],
             "created_at": row["created_at"],
         }
+
+        if with_revision:
+            result["revision"] = Connections.revision(row)
+        return result
+
+    @staticmethod
+    def revision(row):
+        # The credential column is already encrypted. Never hash the plaintext key.
+        values = [row[k] for k in ("id", "config", "credential", "auth_method", "created_at")]
+        return hashlib.sha256(json.dumps(values).encode()).hexdigest()
 
     def _row(self, model_id):
         with self.store.connect() as db:
@@ -239,40 +250,47 @@ class Connections:
                 503, "Stored credential cannot be unlocked; restore its key file"
             ) from exc
 
-    def save(self, body, model_id=None, auth_method=None):
-        if model_id:
-            previous = self.get(model_id)
-            # Changing destinations must never silently forward an existing secret.
-            if (
-                (previous["kind"] != body.kind or previous["base_url"] != body.base_url)
-                and not (body.api_key and body.api_key.get_secret_value())
-                and not body.clear_key
-            ):
-                raise HTTPException(
-                    422, "Changing provider or endpoint requires a new or cleared key"
-                )
-            key = "" if body.clear_key else self.secret(model_id)
-            auth = auth_method or previous["auth_method"]
-        else:
-            model_id = str(uuid4())
-            key = ""
-            auth = auth_method or "api_key"
-        if body.api_key and body.api_key.get_secret_value():
-            key = body.api_key.get_secret_value()
-            auth = auth_method or "api_key"
-        if body.clear_key:
-            key = ""
-            auth = "none"
+    def save(self, body, model_id=None, auth_method=None, expected_revision=None):
         config = body.model_dump(mode="json", exclude={"api_key", "clear_key"})
-        credential = self.cipher.encrypt(key.encode()).decode() if key else ""
         with self.store.connect() as db:
-            db.execute(
+            db.execute("BEGIN IMMEDIATE")
+            credential = ""
+            auth = auth_method or "api_key"
+            if model_id is not None:
+                row = db.execute(
+                    "SELECT * FROM model_connections WHERE id=?", (model_id,)
+                ).fetchone()
+                if row is None:
+                    raise HTTPException(404, "Model connection not found")
+                if expected_revision is not None and self.revision(row) != expected_revision:
+                    raise HTTPException(
+                        409, "This connection changed. Review the latest settings before saving."
+                    )
+                previous = json.loads(row["config"])
+                if (
+                    (previous["kind"] != body.kind or previous["base_url"] != body.base_url)
+                    and not (body.api_key and body.api_key.get_secret_value())
+                    and not body.clear_key
+                ):
+                    raise HTTPException(
+                        422, "Changing provider or endpoint requires a new or cleared key"
+                    )
+                credential = row["credential"]
+                auth = auth_method or row["auth_method"]
+            else:
+                model_id = str(uuid4())
+            if body.clear_key:
+                credential = ""
+            elif body.api_key and body.api_key.get_secret_value():
+                credential = self.cipher.encrypt(body.api_key.get_secret_value().encode()).decode()
+                auth = auth_method or "api_key"
+            row = db.execute(
                 """INSERT INTO model_connections (id,config,credential,auth_method,created_at)
                 VALUES (?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET config=excluded.config,
-                credential=excluded.credential,auth_method=excluded.auth_method""",
-                (model_id, json.dumps(config), credential, auth if key else "none", now()),
-            )
-        return self.get(model_id)
+                credential=excluded.credential,auth_method=excluded.auth_method RETURNING *""",
+                (model_id, json.dumps(config), credential, auth if credential else "none", now()),
+            ).fetchone()
+            return self.public(row)
 
     def set_enabled(self, model_id, enabled):
         with self.store.connect() as db:

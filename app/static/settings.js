@@ -2,6 +2,7 @@
 let models = [],
   preferences = {},
   editing = null,
+  editingRevision = null,
   pendingAction = null,
   editingProfile = null;
 const endpoints = {
@@ -22,6 +23,7 @@ function kindChanged() {
 }
 function edit(model = null) {
   editing = model?.id || null;
+  editingRevision = model?.revision || null;
   $("model-form").reset();
   $("model-error").hidden = true;
   $("model-dialog-title").textContent = model
@@ -189,7 +191,7 @@ function renderConnections() {
 $("connection-search").oninput = renderConnections;
 $("connection-status").onchange = renderConnections;
 async function load() {
-  [models, preferences] = await Promise.all([api("/models"), api("/settings")]);
+  [models, preferences] = await Promise.all([api("/models?with_revision=true"), api("/settings")]);
   renderConnections();
   $("default-model").replaceChildren(new Option("Choose in chat", ""));
   for (const model of models) {
@@ -313,7 +315,7 @@ $("model-form").onsubmit = async (event) => {
     token_parameter: $("model-token-parameter").value,
   };
   try {
-    await api(editing ? `/models/${editing}` : "/models", {
+    await api(editing ? `/models/${editing}?expected_revision=${encodeURIComponent(editingRevision)}` : "/models", {
       method: editing ? "PUT" : "POST",
       body: JSON.stringify(body),
     });

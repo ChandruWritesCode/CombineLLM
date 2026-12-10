@@ -180,8 +180,8 @@ def build_provider(app, model_id=None, source="chat"):
 
 
 @router.get("/models")
-async def list_models(request: Request):
-    return request.app.state.connections.list()
+async def list_models(request: Request, with_revision: bool = False):
+    return request.app.state.connections.list(with_revision=with_revision)
 
 
 @router.post("/models", status_code=201)
@@ -200,8 +200,10 @@ async def set_model_status(model_id: str, body: ConnectionStatusUpdate, request:
 
 
 @router.put("/models/{model_id}")
-async def edit_model(model_id: str, body: Connection, request: Request):
-    return request.app.state.connections.save(body, model_id)
+async def edit_model(
+    model_id: str, body: Connection, request: Request, expected_revision: str | None = None
+):
+    return request.app.state.connections.save(body, model_id, expected_revision=expected_revision)
 
 
 @router.delete("/models/{model_id}", status_code=204)

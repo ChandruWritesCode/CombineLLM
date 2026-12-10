@@ -240,3 +240,28 @@ def test_status_patch_preserves_current_config_and_saved_key(client):
     assert client.patch(path, json={"enabled": False, "name": "stale"}).status_code == 422
     client.delete(path).raise_for_status()
     assert client.patch(path, json={"enabled": True}).status_code == 404
+
+
+def test_full_edit_checks_the_revision_and_preserves_new_credentials(client):
+    model = client.post("/api/v1/models", json=config(api_key="old-test-key")).json()
+    path = "/api/v1/models/" + model["id"]
+
+    def revision():
+        return client.get("/api/v1/models?with_revision=true").json()[0]["revision"]
+
+    first = revision()
+    assert "revision" not in client.get("/api/v1/models").json()[0]
+    client.put(
+        path, params={"expected_revision": first}, json=config(api_key="new-test-key")
+    ).raise_for_status()
+    assert first != revision()
+    stale = client.put(
+        path, params={"expected_revision": first}, json=config(name="Stale", clear_key=True)
+    )
+    assert stale.status_code == 409
+    assert client.app.state.connections.secret(model["id"]) == "new-test-key"
+    latest = revision()
+    client.patch(path, json={"enabled": False}).raise_for_status()
+    assert client.put(path, params={"expected_revision": latest}, json=config()).status_code == 409
+    client.delete(path).raise_for_status()
+    assert client.put(path, params={"expected_revision": latest}, json=config()).status_code == 404
