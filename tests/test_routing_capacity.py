@@ -1,0 +1,107 @@
+from decimal import Decimal
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import Settings
+from app.main import create_app
+
+
+@pytest.fixture
+def client():
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        yield client
+
+
+def add(client, name, rate="1", **config):
+    response = client.post(
+        "/api/v1/models",
+        json={
+            "name": name,
+            "kind": "compatible",
+            "model": name,
+            "base_url": "http://localhost:11434/v1",
+            "input_price_per_million": rate,
+            "output_price_per_million": rate,
+            **config,
+        },
+    )
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def profile(client, mode="single", cap=None, **settings):
+    saved = client.put(
+        "/api/v1/settings",
+        json={
+            "routing_profiles": [
+                {"name": "test", "mode": mode, "max_calls": 4, "max_estimated_cost_usd": cap}
+            ],
+            **settings,
+        },
+    )
+    assert saved.status_code == 200, saved.text
+
+
+def preview(client, **params):
+    return client.get("/api/v1/routing/preview", params={"profile": "test", **params})
+
+
+def test_capped_profile_considers_feasible_alternatives(client):
+    add(client, "specialist", "100", task_tags=["writing"])
+    cheap = add(client, "cheap")
+    profile(client, cap="0.01")
+    result = preview(client, task_hint="writing").json()
+    assert result["primary_model_id"] == cheap
+    assert result["collaborator_model_id"] is None
+    assert result["calls"] == 1
+    assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_workflow_fits_known_remaining_calls_before_starting(client):
+    scarce = add(client, "best", rate="0", monthly_request_limit=1)
+    available = add(client, "next", monthly_request_limit=3)
+    profile(client, mode="split", monthly_request_limit=4)
+    plan = preview(client).json()
+    assert (plan["primary_model_id"], plan["collaborator_model_id"]) == (available, scarce)
+    profile(client, mode="split", monthly_request_limit=3)
+    assert preview(client).status_code == 422
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    response = client.post(
+        f"/api/v1/conversations/{cid}/messages",
+        json={"content": "Test", "auto_select": True, "routing_profile": "test"},
+    )
+    assert response.status_code == 422
+    assert client.get(f"/api/v1/conversations/{cid}").json()["messages"] == []
+    assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_profile_estimate_includes_effective_system_instruction(client):
+    add(client, "test")
+    profile(client)
+    baseline = Decimal(preview(client).json()["estimated_cost_usd"])
+    profile(client, system_prompt="S" * 9000)
+    new_cost = Decimal(preview(client).json()["estimated_cost_usd"])
+    assert new_cost - baseline == Decimal("0.009")
+
+
+@pytest.mark.parametrize("field", ["fallback", "local_only", "auto_select"])
+def test_routing_booleans_match_the_json_contract(client, field):
+    model = add(client, "local")
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    result = client.post(
+        f"/api/v1/conversations/{cid}/messages",
+        json={"content": "Test", "model_id": model, field: "true"},
+    )
+    assert result.status_code == 422
+    if field != "auto_select":
+        result = client.post(
+            "/api/v1/chat",
+            json={
+                "messages": [{"role": "user", "content": "Test"}],
+                "model_id": model,
+                field: 1,
+            },
+        )
+        assert result.status_code == 422
+    assert client.get("/api/v1/usage").json()["requests"] == 0

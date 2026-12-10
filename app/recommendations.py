@@ -11,6 +11,7 @@ from app.costs import current_budgets
 from app.limits import current_limits
 from app.policies import is_local, remaining
 from app.quota import observed as observed_quota
+from app.spending import current_spending, estimated_charge
 
 router = APIRouter(prefix="/api/v1", tags=["recommendations"])
 
@@ -36,7 +37,9 @@ def _price(config):
     return (Decimal(str(input_rate)) + Decimal(str(output_rate))) / Decimal(1000)
 
 
-def compare_models(app, local_only=False, task_hint=None, input_chars=0, priority="balanced"):
+def compare_models(
+    app, local_only=False, task_hint=None, input_chars=0, priority="balanced", check_spending=True
+):
     registry = app.state.connections
     workspace_prompt = registry.preferences().system_prompt
     budgets = current_budgets(registry)
@@ -44,6 +47,8 @@ def compare_models(app, local_only=False, task_hint=None, input_chars=0, priorit
     limits = current_limits(registry)
     limit_by_id = {item["model_id"]: item for item in limits["models"]}
     quota_by_id = {item["model_id"]: item["signal"] for item in observed_quota(registry)}
+    spending = current_spending(registry) if check_spending else None
+    model_spend = {m["model_id"]: m for m in spending["models"]} if spending else {}
     items = []
     for config in registry.list():
         model_id = config["id"]
@@ -99,8 +104,26 @@ def compare_models(app, local_only=False, task_hint=None, input_chars=0, priorit
             reasons.append(f"User-entered context limit below {required_chars} characters")
         elif input_chars and context_limit is None:
             reasons.append("Context limit is unknown")
+        spend_blocked = False
+        if spending:
+            expected = estimated_charge(
+                required_chars + 64,
+                config["max_output_tokens"],
+                config.get("input_price_per_million"),
+                config.get("output_price_per_million"),
+            )
+            for scope in (spending["workspace"], model_spend[model_id]):
+                if scope["limit_usd"] is not None and (
+                    expected is None
+                    or scope["remaining_usd"] is None
+                    or expected > Decimal(scope["remaining_usd"])
+                ):
+                    spend_blocked = True
+                    reasons.append("Current estimated spend ceiling cannot cover this request")
+                    break
         eligible = (
-            config["enabled"]
+            not spend_blocked
+            and config["enabled"]
             and (not local_only or local)
             and cooldown == 0
             and not limits["workspace"]["reached"]

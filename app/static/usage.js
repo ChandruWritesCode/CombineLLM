@@ -10,8 +10,8 @@ async function refresh() {
   for (const id of ["start", "end"])
     if ($(id).value) params.set(id, $(id).value);
   if ($("filter-model").value) params.set("model_id", $("filter-model").value);
-  const [data, budgets, quality, limits, quota] = await Promise.all([
-    api(`/usage?${params}`), api("/budgets"), api("/quality"), api("/limits"), api("/quota"),
+  const [data, budgets, quality, limits, quota, spending] = await Promise.all([
+    api(`/usage?${params}`), api("/budgets"), api("/quality"), api("/limits"), api("/quota"), api("/spending"),
   ]);
   if (version !== refreshVersion) return;
   $("export").href = `/api/v1/usage/export?${params}`;
@@ -42,6 +42,13 @@ async function refresh() {
   $("request-limits").replaceChildren();
   for (const item of [{name:"Workspace", ...limits.workspace}, ...limits.models.filter(m => m.limit !== null)]) {
     $("request-limits").append(node("p", `${item.name}: ${item.count} attempted / ${item.limit === null ? "no ceiling" : item.limit + " allowed"}${item.reached ? " · ceiling reached" : ""}`));
+  }
+  $("spending").replaceChildren();
+  for (const item of [{ name: "Workspace", ...spending.workspace }, ...spending.models.filter(model => model.limit_usd != null)]) {
+    const remaining = item.limit_usd == null ? "No ceiling" : item.remaining_usd == null
+      ? "Available amount unknown" : "$" + formatCost(item.remaining_usd) + " available of $" + item.limit_usd;
+    $("spending").append(node("p", item.name + " · $" + formatCost(item.settled_usd) + " settled · $" +
+      formatCost(item.reserved_usd) + " reserved · " + remaining + " · " + item.unpriced_requests + " unpriced attempts"));
   }
   $("quota-signals").replaceChildren();
   for (const item of quota.models) {

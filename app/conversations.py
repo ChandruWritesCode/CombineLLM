@@ -7,7 +7,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from app.chat import get_provider, sse
 from app.coordination import build_coordinated_provider
@@ -37,10 +37,10 @@ class Turn(BaseModel):
     content: str = Field(min_length=1, max_length=50000)
     max_output_tokens: int | None = Field(default=None, ge=1, le=8192)
     model_id: str | None = None
-    fallback: bool = False
-    local_only: bool = False
+    fallback: StrictBool = False
+    local_only: StrictBool = False
     coordination: Coordination | None = None
-    auto_select: bool = False
+    auto_select: StrictBool = False
     task_hint: Literal["general", "code", "writing", "analysis"] | None = None
     routing_profile: str | None = Field(default=None, min_length=1, max_length=40)
 

@@ -10,6 +10,7 @@ from app.policies import is_local
 from app.providers.base import ProviderError
 
 RETRYABLE = {
+    "local_spend_limit",
     "provider_rate_limited",
     "provider_unavailable",
     "provider_timeout",

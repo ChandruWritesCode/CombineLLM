@@ -22,6 +22,7 @@ from app.providers.compatible import APIProvider
 from app.providers.gemini import GeminiProvider
 from app.quota import save as save_quota
 from app.schemas import ChatRequest, Message
+from app.spending import current_spending, request_reservation, reserve
 from app.storage import now
 
 router = APIRouter(prefix="/api/v1", tags=["settings"])
@@ -58,7 +59,8 @@ class TrackedProvider:
         status = "failed"
         error = None
         started_at = now()
-        limit_error = None
+        limit_code = "local_request_limit"
+        reservation = request_reservation(request, self.input_price, self.output_price)
         with self.store.connect() as db:
             db.execute("BEGIN IMMEDIATE")
             limit_error = limit_reason(
@@ -68,6 +70,9 @@ class TrackedProvider:
                 self.workspace_request_limit,
                 self.model_request_limit,
             )
+            if not limit_error:
+                limit_error = reserve(db, event_id, started_at[:7], self.model_id, reservation)
+                limit_code = "local_spend_limit"
             db.execute(
                 """INSERT INTO usage_events
                 (id,model_id,label,provider,model,source,status,started_at,
@@ -92,7 +97,7 @@ class TrackedProvider:
         try:
             if limit_error:
                 status = "skipped"
-                raise ProviderError("local_request_limit", limit_error, 429)
+                raise ProviderError(limit_code, limit_error, 429)
             wait = remaining(self.store, self.pool)
             if wait:
                 status = "skipped"
@@ -120,7 +125,7 @@ class TrackedProvider:
                 cool_down(self.store, self.pool, exc.retry_after)
             raise
         finally:
-            save_quota(self.store, self.model_id, getattr(self.provider, "last_quota", None))
+            settled = estimate(usage, self.input_price, self.output_price)
             with self.store.connect() as db:
                 db.execute(
                     """UPDATE usage_events SET status=?,duration_ms=?,input_tokens=?,
@@ -134,10 +139,13 @@ class TrackedProvider:
                         usage.reasoning_tokens if usage else None,
                         usage.total_tokens if usage else None,
                         error,
-                        estimate(usage, self.input_price, self.output_price),
+                        settled,
                         event_id,
                     ),
                 )
+                if status == "skipped" or settled is not None:
+                    db.execute("DELETE FROM preferences WHERE key=?", ("spend:" + event_id,))
+            save_quota(self.store, self.model_id, getattr(self.provider, "last_quota", None))
 
 
 def build_provider(app, model_id=None, source="chat"):
@@ -252,6 +260,11 @@ async def get_budgets(request: Request):
 @router.get("/limits")
 async def get_limits(request: Request):
     return current_limits(request.app.state.connections)
+
+
+@router.get("/spending")
+async def get_spending(request: Request):
+    return current_spending(request.app.state.connections)
 
 
 @router.get("/quality")

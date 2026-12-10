@@ -5,10 +5,11 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
+from app.limits import current_limits
 from app.recommendations import compare_models
+from app.spending import current_spending
 
 router = APIRouter(prefix="/api/v1", tags=["routing"])
-CALLS = {"single": 1, "review": 3, "split": 4}
 
 
 def find_profile(registry, name):
@@ -25,28 +26,76 @@ def find_profile(registry, name):
     return profile
 
 
-def _estimate_cost(configs, mode, input_chars):
-    output_caps = (
-        [configs[0]["max_output_tokens"]]
-        if mode == "single"
-        else [1024, 768, configs[0]["max_output_tokens"]]
-        if mode == "review"
-        else [256, 1024, 1024, configs[0]["max_output_tokens"]]
-    )
+# Each stage lists its owner and output allowance. None uses the model's output limit.
+STAGES = {
+    "single": [("primary", None)],
+    "review": [("primary", 1024), ("collaborator", 768), ("primary", None)],
+    "split": [("primary", 256), ("primary", 1024), ("collaborator", 1024), ("primary", None)],
+}
+
+
+def _role_cost(config, mode, role, input_chars, workspace_prompt):
+    input_rate = config.get("input_price_per_million")
+    output_rate = config.get("output_price_per_million")
+    if input_rate is None or output_rate is None:
+        return None
+    instruction = config.get("system_prompt") or workspace_prompt
     total = Decimal(0)
-    for index, config in enumerate(configs):
-        input_rate = config.get("input_price_per_million")
-        output_rate = config.get("output_price_per_million")
-        if input_rate is None or output_rate is None:
-            return None
-        # Approximation only: provider tokenization, hidden tokens and fees may differ.
-        estimated_input = input_chars + 1000 + index * 8000
-        output_tokens = min(output_caps[index], config["max_output_tokens"])
+    for index, (owner, output_cap) in enumerate(STAGES[mode]):
+        if owner != role:
+            continue
+        # Approximate prompt framing and prior stage output. Per-attempt spend
+        # reservations use the actual outgoing prompt when each stage starts.
+        estimated_input = input_chars + len(instruction) + 1000 + index * 8000
+        output_limit = config["max_output_tokens"]
+        output_tokens = min(output_limit, output_cap or output_limit)
         total += (
             Decimal(estimated_input) * Decimal(str(input_rate))
             + Decimal(output_tokens) * Decimal(str(output_rate))
         ) / Decimal(1_000_000)
     return total
+
+
+def _fits(amount, limit):
+    return limit is None or (amount is not None and amount <= Decimal(str(limit)))
+
+
+def _available(scope):
+    if scope["limit_usd"] is None:
+        return None
+    # Incomplete history blocks spending while a ceiling is active, even at zero.
+    return scope["remaining_usd"] if scope["remaining_usd"] is not None else Decimal(-1)
+
+
+def _choose_plan(profile, eligible, by_id, spending, workspace_prompt, input_chars):
+    mode = profile.mode
+    scopes = {item["model_id"]: item for item in spending["models"]}
+    candidates = {}
+    for role in {owner for owner, _ in STAGES[mode]}:
+        candidates[role] = []
+        calls = sum(owner == role for owner, _ in STAGES[mode])
+        for model in eligible:
+            if model["request_remaining"] is not None and model["request_remaining"] < calls:
+                continue
+            model_id = model["model_id"]
+            estimate = _role_cost(by_id[model_id], mode, role, input_chars, workspace_prompt)
+            if _fits(estimate, _available(scopes[model_id])):
+                candidates[role].append((model, estimate))
+    # Preserve the user's ranking among combinations that can finish the turn.
+    for primary, first_cost in candidates["primary"]:
+        for collaborator, second_cost in candidates.get("collaborator", [(None, Decimal(0))]):
+            if collaborator and collaborator["model_id"] == primary["model_id"]:
+                continue
+            total = None if first_cost is None or second_cost is None else first_cost + second_cost
+            if _fits(total, profile.max_estimated_cost_usd) and _fits(
+                total, _available(spending["workspace"])
+            ):
+                return primary, collaborator, total
+    raise HTTPException(
+        422,
+        "No plan fits the profile and monthly limits. Check remaining requests, "
+        "input and output prices, and estimated spending limits.",
+    )
 
 
 def prepare_profile(app, name, conversation_id, content, task_hint=None, local_only=False):
@@ -59,45 +108,37 @@ def prepare_profile(app, name, conversation_id, content, task_hint=None, local_o
         input_chars = len(content)
     if profile.mode != "single" and input_chars > 30000:
         raise HTTPException(422, "Coordinated profiles support up to 30,000 characters of input")
+    calls = len(STAGES[profile.mode])
+    remaining = current_limits(registry)["workspace"]["remaining"]
+    if remaining is not None and remaining < calls:
+        raise HTTPException(422, "Too few workspace requests remain for this workflow")
     comparison = compare_models(
         app,
         local_only=local_only,
         task_hint=task_hint,
         input_chars=input_chars,
         priority=profile.priority,
+        check_spending=False,
     )
     eligible = [item for item in comparison["models"] if item["eligible"]]
     if not eligible:
         raise HTTPException(422, "No eligible model is available for this routing profile")
-    primary = eligible[0]
-    collaborator = next(
-        (item for item in eligible[1:] if item["model_id"] != primary["model_id"]), None
-    )
-    if profile.mode != "single" and collaborator is None:
+    if profile.mode != "single" and len(eligible) < 2:
         raise HTTPException(422, "A coordinated profile needs two eligible model connections")
-    by_id = {config["id"]: config for config in registry.list()}
-    first = by_id[primary["model_id"]]
-    second = by_id[collaborator["model_id"]] if collaborator else None
-    configs = (
-        [first]
-        if profile.mode == "single"
-        else [first, second, first]
-        if profile.mode == "review"
-        else [first, first, second, first]
+    primary, collaborator, estimate = _choose_plan(
+        profile,
+        eligible,
+        {c["id"]: c for c in registry.list()},
+        current_spending(registry),
+        registry.preferences().system_prompt,
+        input_chars,
     )
-    estimate = _estimate_cost(configs, profile.mode, input_chars)
     cap = profile.max_estimated_cost_usd
-    if cap is not None and estimate is None:
-        raise HTTPException(
-            422, "Set input and output prices for all planned models to use this cost limit"
-        )
-    if cap is not None and estimate > cap:
-        raise HTTPException(422, "The planned cost estimate exceeds this profile's limit")
     return {
         "profile": profile.name,
         "mode": profile.mode,
         "priority": profile.priority,
-        "calls": CALLS[profile.mode],
+        "calls": calls,
         "max_calls": profile.max_calls,
         "primary_model_id": primary["model_id"],
         "primary_name": primary["name"],

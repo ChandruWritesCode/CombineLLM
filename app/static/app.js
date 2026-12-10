@@ -10,6 +10,7 @@ let modelConnections = [],
   workspacePreferences = {};
 let autoReady = false, autoSuggestionName = "", autoSuggestionId = "";
 let profileReady = false, profilePreviewVersion = 0;
+let profileBudgetModels = [];
 const rawMessageIds = new Set();
 function updateJumpButton() {
   const thread = $("thread");
@@ -19,10 +20,12 @@ function updateJumpButton() {
 async function refreshProfilePreview() {
   const version = ++profilePreviewVersion;
   const name = $("routing-profile").value;
+  profileBudgetModels = [];
   if (!$("auto-select").checked || !name) {
     profileReady = false;
     $("profile-preview").textContent = name ? "Enable automatic choice to use this profile." : "Standard automatic choice makes one provider call.";
     controls();
+    refreshBudgets();
     return;
   }
   $("profile-preview").textContent = "Checking the plan…";
@@ -35,12 +38,14 @@ async function refreshProfilePreview() {
     const plan = await api(`/routing/preview?${params}`);
     if (version !== profilePreviewVersion) return;
     profileReady = true;
+    profileBudgetModels = [plan.primary_model_id, plan.collaborator_model_id].filter(Boolean);
     $("profile-preview").textContent = `${plan.primary_name}${plan.collaborator_name ? ` + ${plan.collaborator_name}` : ""} · ${plan.calls} call${plan.calls === 1 ? "" : "s"} · ${plan.estimated_cost_usd == null ? "cost unknown" : `$${Number(plan.estimated_cost_usd).toFixed(6)} estimated`}${plan.max_estimated_cost_usd == null ? "" : ` · $${plan.max_estimated_cost_usd} limit`}. Estimate and quota signals are advisory.`;
   } catch (error) {
     if (version !== profilePreviewVersion) return;
     $("profile-preview").textContent = `Profile unavailable: ${error.message}`;
   }
   controls();
+  refreshBudgets();
 }
 
 function notice(text = "") {
@@ -71,17 +76,20 @@ async function refreshBudgets() {
   try {
     const data = await api("/budgets");
     if (version !== budgetRefresh) return;
-    const budgetModels = [$("auto-select").checked ? autoSuggestionId : $("chat-model").value];
-    if ($("coordination-mode").value && $("collaborator-model").value)
+    let budgetModels = [$("chat-model").value];
+    if ($("auto-select").checked) {
+      budgetModels = $("routing-profile").value ? profileBudgetModels : [autoSuggestionId];
+    } else if ($("coordination-mode").value && $("collaborator-model").value) {
       budgetModels.push($("collaborator-model").value);
+    }
     const selectedBudgets = data.models.filter(m => budgetModels.includes(m.model_id));
     const warnings = [{name: "Workspace", ...data.workspace}, ...selectedBudgets]
       .filter(b => b.budget_usd !== null && (["warning", "exceeded"].includes(b.status) || b.unknown_cost_requests > 0));
-    $("budget-notice").textContent = warnings.map(b => `${b.name}: ${b.status === "below" ? "budget estimate incomplete" : "budget " + b.status}, $${b.estimated_cost_usd} estimated; ${b.unknown_cost_requests} unknown-cost requests.`).join(" ") + (warnings.length ? " Advisory only — requests remain enabled. See Usage." : "");
+    $("budget-notice").textContent = warnings.map(b => `${b.name}: ${b.status === "below" ? "budget estimate incomplete" : "budget " + b.status}, $${b.estimated_cost_usd} estimated; ${b.unknown_cost_requests} unknown-cost requests.`).join(" ") + (warnings.length ? " See Usage for budgets and spending limits." : "");
     $("budget-notice").hidden = !warnings.length;
   } catch {
     if (version !== budgetRefresh) return;
-    $("budget-notice").textContent = "Budget information is unavailable. Requests remain enabled.";
+    $("budget-notice").textContent = "Budget information is unavailable.";
     $("budget-notice").hidden = false;
   }
 }

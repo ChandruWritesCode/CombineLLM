@@ -21,7 +21,7 @@ Each phase should leave the application runnable.
    per-attempt accounting and accurate response attribution. Manual mode remains default.
 7. **Routing controls (implemented):** persistent shared cooldowns, usage groups,
    fallback permissions, local endpoint restrictions and chat attempt history.
-   Capability discovery and hard-budget reservations remain future work.
+   Saved-provider model discovery and estimated spend reservations shipped in Phases 22 and 23.
 8. **Provider discovery and guided setup (implemented):** dated curated directory,
    free/trial/local classifications, official links and prefilled setup walkthroughs.
 9. **Interface and usability refresh (implemented):** vibrant colors, responsive
@@ -54,6 +54,8 @@ Each phase should leave the application runnable.
     and a compact mobile chats menu.
 
 22. **Provider model discovery (implemented).** [Phase guide](PHASE_22.md).
+
+23. **Monthly spending controls (implemented).** [Phase guide](PHASE_23.md).
 
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do

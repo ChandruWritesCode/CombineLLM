@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 23 — monthly spending controls
+
+Set optional monthly USD ceilings for the workspace or a saved model. Routing profiles also check whether the selected combination can fit the remaining calls and estimated cost.
+
 ## Phase 22 — provider model discovery
 
 Browse a saved provider’s model list from Settings and use a returned ID in chat.
