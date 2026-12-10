@@ -26,3 +26,29 @@ def test_conversation_search_matches_titles_and_messages_literally():
             == client.get("/api/v1/conversations").json()
         )
         assert client.post(url, json={"query": "x" * 201}).status_code == 422
+
+
+def test_pin_is_persistent_idempotent_and_local_to_workspace():
+    from app.storage import Store
+
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        store = client.app.state.store
+        older = store.create("Project One")["id"]
+        newer = store.create("Project Two")["id"]
+        url = f"/api/v1/conversations/{older}/pin"
+        for _ in range(2):
+            assert client.put(url, json={"pinned": True}).json() == {"pinned": True}
+        assert Store(store.path).list()[0]["id"] == older
+        results = client.post("/api/v1/conversations/search", json={"query": "project"}).json()
+        assert [r["id"] for r in results] == [older, newer]
+        assert client.get(f"/api/v1/conversations/{older}").json()["pinned"] is True
+        assert "pinned" not in client.get(f"/api/v1/conversations/{older}/export").json()
+        client.put(url, json={"pinned": False}).raise_for_status()
+        assert store.list()[0]["id"] == newer
+        client.put(url, json={"pinned": True}).raise_for_status()
+        client.delete(f"/api/v1/conversations/{older}").raise_for_status()
+        assert client.put(url, json={"pinned": True}).status_code == 404
+        with store.connect() as db:
+            assert not db.execute(
+                "SELECT 1 FROM preferences WHERE key=?", ("pin:" + older,)
+            ).fetchone()

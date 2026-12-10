@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 27 — pinned conversations
+
+Pin frequently used conversations above the rest of the chat list and search results.
+
 ## Phase 26 — conversation search
 
 Find a saved chat by searching its title or message text in the sidebar.

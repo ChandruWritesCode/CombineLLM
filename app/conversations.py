@@ -50,6 +50,10 @@ class ChatSearch(BaseModel):
     query: str = Field(max_length=200)
 
 
+class Pin(BaseModel):
+    pinned: StrictBool
+
+
 class Rating(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rating: int | None = Field(ge=1, le=5)
@@ -169,6 +173,11 @@ async def export_conversation(
     if format == "text":
         return PlainTextResponse(plain_text(archive), headers=headers)
     return JSONResponse(archive.model_dump(mode="json"), headers=headers)
+
+
+@router.put("/{conversation_id}/pin")
+async def pin_conversation(conversation_id: str, body: Pin, db: Store = Depends(store)):
+    return db.set_pinned(conversation_id, body.pinned)
 
 
 @router.patch("/{conversation_id}")

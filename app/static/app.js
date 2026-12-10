@@ -217,6 +217,8 @@ function controls() {
     : "Choose a second model to review a draft or work on a subtask. Each step uses provider quota and appears in Usage.";
   $("send").disabled = sending || !!activeMessage || !providerReady || !collaboratorReady;
   $("stop").hidden = !activeMessage;
+  $("pin-chat").disabled = !selected || sending || changingPin;
+  $("pin-chat").textContent = selected && selectedPinned ? "Unpin chat" : "Pin chat";
   $("rename").disabled = !selected || sending;
   $("delete").disabled = !selected || sending;
   $("new-chat").disabled = sending;
@@ -236,6 +238,8 @@ function closeStream() {
   if (stream) stream.close();
   stream = null;
 }
+let selectedPinned = false;
+let changingPin = false;
 let chatListVersion = 0;
 let chatSearchTimer;
 $("chat-search").addEventListener("input", () => {
@@ -261,7 +265,8 @@ async function listChats() {
   }
   for (const chat of chats) {
     const button = document.createElement("button");
-    button.textContent = chat.title;
+    button.textContent = chat.pinned ? "★ " + chat.title : chat.title;
+    if (chat.pinned) button.setAttribute("aria-label", "Pinned: " + chat.title);
     button.className = chat.id === selected ? "active" : "";
     button.setAttribute(
       "aria-current",
@@ -505,6 +510,7 @@ async function openChat(id) {
     $("collaborator-model").value = "";
   }
   selected = id;
+  selectedPinned = chat.pinned;
   document.body.classList.remove("mobile-menu-open");
   $("mobile-menu-toggle").setAttribute("aria-expanded", "false");
   $("mobile-menu-toggle").textContent = "☰ Chats & pages";
@@ -588,6 +594,7 @@ $("composer").onsubmit = async (event) => {
       const chat = await api("/conversations", { method: "POST", body: "{}" });
       adoptNewDraft(chat.id, $("prompt").value);
       selected = chat.id;
+      selectedPinned = false;
       rememberChat(chat.id);
     }
     const id = selected;
@@ -657,6 +664,24 @@ function showDialog(action) {
   if (rename) $("conversation-name").focus();
   else $("dialog-cancel").focus();
 }
+$("pin-chat").onclick = async () => {
+  if (!selected || changingPin) return;
+  const id = selected;
+  changingPin = true;
+  controls();
+  try {
+    const result = await api(`/conversations/${id}/pin`, {
+      method: "PUT", body: JSON.stringify({pinned: !selectedPinned}),
+    });
+    if (id === selected) selectedPinned = result.pinned;
+    await listChats();
+  } catch (e) {
+    notice(e.message);
+  } finally {
+    changingPin = false;
+    controls();
+  }
+};
 $("rename").onclick = () => showDialog("rename");
 $("delete").onclick = () => showDialog("delete");
 $("dialog-cancel").onclick = () => $("action-dialog").close();

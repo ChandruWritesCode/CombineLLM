@@ -17,6 +17,14 @@ def now():
     return datetime.now(UTC).isoformat()
 
 
+CONVERSATION_SELECT = """SELECT c.*, (p.key IS NOT NULL) AS pinned FROM conversations c
+    LEFT JOIN preferences p ON p.key = 'pin:' || c.id"""
+
+
+def conversation_summary(row):
+    return {**row, "pinned": bool(row["pinned"])}
+
+
 class Store:
     def __init__(self, path: str):
         self.path = path
@@ -146,7 +154,7 @@ class Store:
 
     def list(self, query=""):
         query = query.strip().casefold()
-        sql = "SELECT c.* FROM conversations c"
+        sql = CONVERSATION_SELECT
         params = ()
         with self.connect() as db:
             if query:
@@ -155,8 +163,8 @@ class Store:
                     SELECT 1 FROM messages m WHERE m.conversation_id=c.id
                     AND instr(casefold(m.content), ?) > 0)"""
                 params = (query, query)
-            sql += " ORDER BY c.updated_at DESC, c.id"
-            return [dict(row) for row in db.execute(sql, params)]
+            sql += " ORDER BY pinned DESC, c.updated_at DESC, c.id"
+            return [conversation_summary(row) for row in db.execute(sql, params)]
 
     def create(self, title):
         item = {"id": str(uuid4()), "title": title, "created_at": now(), "updated_at": now()}
@@ -166,16 +174,14 @@ class Store:
                 "VALUES (:id,:title,:created_at,:updated_at)",
                 item,
             )
-        return item
+        return {**item, "pinned": False}
 
     def get(self, conversation_id):
         with self.connect() as db:
-            row = db.execute(
-                "SELECT * FROM conversations WHERE id=?", (conversation_id,)
-            ).fetchone()
+            row = db.execute(CONVERSATION_SELECT + " WHERE c.id=?", (conversation_id,)).fetchone()
             if row is None:
                 raise HTTPException(404, "Conversation not found")
-            result = dict(row)
+            result = conversation_summary(row)
             result["messages"] = [
                 self.decode(r)
                 for r in db.execute(
@@ -204,10 +210,25 @@ class Store:
             )
         return self.get(conversation_id)
 
+    def set_pinned(self, conversation_id, pinned):
+        key = "pin:" + conversation_id
+        with self.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(
+                "SELECT 1 FROM conversations WHERE id=?", (conversation_id,)
+            ).fetchone():
+                raise HTTPException(404, "Conversation not found")
+            if pinned:
+                db.execute("INSERT OR IGNORE INTO preferences VALUES (?, 'true')", (key,))
+            else:
+                db.execute("DELETE FROM preferences WHERE key=?", (key,))
+        return {"pinned": pinned}
+
     def delete(self, conversation_id):
         self.get(conversation_id)
         with self.connect() as db:
             db.execute("DELETE FROM conversations WHERE id=?", (conversation_id,))
+            db.execute("DELETE FROM preferences WHERE key=?", ("pin:" + conversation_id,))
 
     def export_conversation(self, conversation_id):
         with self.connect() as db:
