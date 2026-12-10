@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 40 — usage by attempt type
+
+Filter Usage statistics and its CSV export to primary chat attempts, backups, coordinated steps or connection tests.
+
 ## Phase 39 — fallback outcomes in chat
 
 After a backup delivers an answer, the collapsed Response details row names the connection and its backup position. Expand the row to inspect the primary and each subsequent attempt.

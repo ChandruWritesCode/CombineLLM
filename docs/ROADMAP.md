@@ -89,6 +89,8 @@ Each phase should leave the application runnable.
 
 39. **Fallback outcomes in chat (implemented).** [Phase guide](PHASE_39.md).
 
+40. **Usage by attempt type (implemented).** [Phase guide](PHASE_40.md).
+
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do
 not automatically grant API access. See [Phase 4](PHASE_4.md),

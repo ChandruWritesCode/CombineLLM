@@ -7,6 +7,7 @@ import time
 from contextlib import aclosing
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
@@ -235,7 +236,17 @@ async def save_settings(body: Preferences, request: Request):
     return request.app.state.connections.save_preferences(body)
 
 
-def usage_rows(request, start, end, model_id):
+AttemptType = Literal["primary", "backup", "coordination", "test"]
+CHAT_SOURCE = "source IN ('chat','saved_chat','stateless_chat')"
+ATTEMPT_FILTERS = {
+    "primary": CHAT_SOURCE + " AND coalesce(attempt_number,1)=1",
+    "backup": CHAT_SOURCE + " AND attempt_number>1",
+    "coordination": "source GLOB 'coordination_*'",
+    "test": "source='connection_test'",
+}
+
+
+def usage_rows(request, start, end, model_id, attempt_type=None):
     if start and end and start > end:
         raise HTTPException(422, "Start date must not be after end date")
     clauses, params = [], []
@@ -247,6 +258,8 @@ def usage_rows(request, start, end, model_id):
         if value is not None:
             clauses.append(clause)
             params.append(str(value))
+    if attempt_type:
+        clauses.append(ATTEMPT_FILTERS[attempt_type])
     query = "SELECT * FROM usage_events" + (" WHERE " + " AND ".join(clauses) if clauses else "")
     with request.app.state.store.connect() as db:
         return [dict(r) for r in db.execute(query + " ORDER BY started_at DESC", params)]
@@ -286,8 +299,9 @@ async def get_usage(
     start: date | None = None,
     end: date | None = None,
     model_id: str | None = None,
+    attempt_type: AttemptType | None = None,
 ):
-    rows = usage_rows(request, start, end, model_id)
+    rows = usage_rows(request, start, end, model_id, attempt_type)
     groups = {}
     for row in rows:
         key = (row["model_id"], row["label"], row["provider"], row["model"])
@@ -346,8 +360,9 @@ async def export_usage(
     start: date | None = None,
     end: date | None = None,
     model_id: str | None = Query(default=None),
+    attempt_type: AttemptType | None = None,
 ):
-    rows = usage_rows(request, start, end, model_id)
+    rows = usage_rows(request, start, end, model_id, attempt_type)
     fields = [
         "started_at",
         "label",

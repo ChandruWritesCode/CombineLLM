@@ -10,6 +10,7 @@ async function refresh() {
   for (const id of ["start", "end"])
     if ($(id).value) params.set(id, $(id).value);
   if ($("filter-model").value) params.set("model_id", $("filter-model").value);
+  if ($("filter-attempt").value) params.set("attempt_type", $("filter-attempt").value);
   const [data, budgets, quality, limits, quota, spending] = await Promise.all([
     api(`/usage?${params}`), api("/budgets"), api("/quality"), api("/limits"), api("/quota"), api("/spending"),
   ]);

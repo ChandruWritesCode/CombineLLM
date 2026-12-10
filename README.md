@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 39 — fallback outcomes in chat.**
+**Current release: Phase 40 — usage by attempt type.**
 
+Filter Usage statistics and its CSV export to primary chat attempts, backups, coordinated steps or connection tests. [Phase 40 guide](docs/PHASE_40.md).
 After a backup delivers an answer, the collapsed Response details row names the connection and its backup position. Expand the row to inspect the primary and each subsequent attempt. [Phase 39 guide](docs/PHASE_39.md).
 Open Model & routing with built-in Automatic enabled to see the primary estimate and the combined estimate if every listed backup runs. [Phase 38 guide](docs/PHASE_38.md).
 Set Maximum backups per Automatic reply under Settings → Workspace defaults. Zero sends to the primary model only. One to three allow that many additional eligible connections after retryable failures before any answer text appears. [Phase 37 guide](docs/PHASE_37.md).
