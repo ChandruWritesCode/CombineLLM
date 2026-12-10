@@ -127,7 +127,9 @@ def test_speed_profile_needs_three_samples_and_honors_cost_limit(client):
     assert preview(client).json()["primary_model_id"] == cheap
     record(cheap, [1000, 3000, 2000])
     record(fast, [30])
-    assert preview(client).json()["primary_model_id"] == fast
+    plan = preview(client).json()
+    assert plan["primary_model_id"] == fast
+    assert "0.02 s across 3 timed completions" in plan["reason"]
     settings["max_estimated_cost_usd"] = "0"
     client.put("/api/v1/settings", json={"routing_profiles": [settings]}).raise_for_status()
     assert preview(client).json()["primary_model_id"] == cheap

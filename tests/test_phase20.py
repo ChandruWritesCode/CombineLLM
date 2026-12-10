@@ -80,7 +80,7 @@ def test_profile_preview_and_split_calls(monkeypatch):
                     {
                         "name": "research",
                         "mode": "split",
-                        "priority": "balanced",
+                        "priority": "fastest_observed",
                         "max_calls": 4,
                         "max_estimated_cost_usd": "1",
                     }
@@ -109,6 +109,8 @@ def test_profile_preview_and_split_calls(monkeypatch):
         assert answer["status"] == "complete"
         assert answer["coordination_mode"] == "split"
         assert answer["selection_mode"] == "automatic"
+        assert answer["selection_reason"] == preview["reason"]
+        assert preview["reason"].count("0 of the 3") == 2
         assert len(FakeModel.requests) == 4
         assert client.get("/api/v1/usage").json()["requests"] == 4
 

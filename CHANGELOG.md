@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 35 — timing evidence in chat
+
+Speed-based routing profiles now show the selected models’ observed median durations and sample counts in the chat preview and in Response details.
+
 ## Phase 34 — speed-aware routing profiles
 
 Choose Fastest observed completion in a saved routing profile to prefer models with shorter median completion times.

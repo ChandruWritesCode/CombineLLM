@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field, StrictBool
 
 from app.connections import RoutingProfile
 from app.limits import current_limits
-from app.recommendations import compare_models
+from app.recommendations import MIN_TIMED_COMPLETIONS, compare_models
 from app.spending import current_spending, estimated_charge
 
 router = APIRouter(prefix="/api/v1", tags=["routing"])
@@ -106,6 +106,17 @@ def unavailable_reason(comparison):
     return ". ".join(reasons) or "Enable a model in Settings to use automatic routing."
 
 
+def timing_evidence(model):
+    count = model["timed_completions"]
+    if count < MIN_TIMED_COMPLETIONS:
+        return (
+            f"{model['name']} has {count} of the {MIN_TIMED_COMPLETIONS} timed completions "
+            "needed to rank it by speed."
+        )
+    seconds = model["median_duration_ms"] / 1000
+    return f"{model['name']} had a median of {seconds:g} s across {count} timed completions."
+
+
 def prepare_profile(app, name, conversation_id, content, task_hint=None, local_only=False):
     registry = app.state.connections
     profile = name if isinstance(name, RoutingProfile) else find_profile(registry, name)
@@ -142,8 +153,14 @@ def prepare_profile(app, name, conversation_id, content, task_hint=None, local_o
         input_chars,
     )
     cap = profile.max_estimated_cost_usd
+    reason = f"Profile {profile.name} selected {calls} calls for {task_hint or 'general use'}."
+    if profile.priority == "fastest_observed":
+        reason += " " + timing_evidence(primary)
+        if collaborator:
+            reason += " " + timing_evidence(collaborator)
     return {
         "profile": profile.name,
+        "reason": reason,
         "mode": profile.mode,
         "priority": profile.priority,
         "calls": calls,

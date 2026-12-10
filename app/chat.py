@@ -111,9 +111,7 @@ async def get_provider(request: Request) -> ChatProvider:
         provider.selection_mode = "automatic"
         task = body.get("task_hint")
         provider.selection_reason = (
-            f"Profile {plan['profile']} selected {plan['calls']} calls "
-            f"for {task or 'general use'}; "
-            "provider quotas are advisory and cost is estimated."
+            plan["reason"]
             if plan
             else f"Chosen for {task or 'general use'} using user-entered task/context hints, "
             "local prices, recent outcomes, budgets and cooldowns. "
