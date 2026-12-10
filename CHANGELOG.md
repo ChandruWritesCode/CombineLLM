@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 48 — connection usage shortcuts
+
+Choose View usage on a saved model connection to open its filtered report. From the By model table, Edit connection opens that connection in Settings.
+
 ## Phase 47 — find saved model connections
 
 In Settings, search your saved connections by display name, provider kind, model ID or task tag. Combine the search with Enabled or Disabled to narrow the list.

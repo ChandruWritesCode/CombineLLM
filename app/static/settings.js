@@ -117,6 +117,9 @@ function renderConnections() {
     );
     const actions = node("div", null, "model-actions");
     actions.append(actionButton("Edit", () => edit(model)));
+    const usage = node("a", "View usage", "quiet");
+    usage.href = `/usage?${new URLSearchParams({model_id: model.id})}`;
+    actions.append(usage);
     actions.append(actionButton("Browse provider models", () => browseProviderModels(model)));
     actions.append(
       actionButton(model.enabled ? "Disable" : "Enable", async () => {
@@ -352,7 +355,8 @@ $("defaults-form").onsubmit = async (event) => {
 };
 load()
   .then(() => {
-    const result = new URLSearchParams(location.search).get("login");
+    const params = new URLSearchParams(location.search);
+    const result = params.get("login");
     if (result) {
       notice(
         result === "connected"
@@ -360,6 +364,10 @@ load()
           : "Login was not completed. Start again from Connect account.",
       );
       history.replaceState(null, "", "/settings");
+    } else if (params.has("model_id")) {
+      const model = models.find(item => item.id === params.get("model_id"));
+      if (model) edit(model);
+      else notice("This connection is no longer available in Settings.");
     }
   })
   .catch((e) => notice(e.message));

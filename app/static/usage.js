@@ -1,5 +1,6 @@
 "use strict";
 let refreshVersion = 0;
+const savedConnectionIds = new Set();
 function formatCost(value) {
   const amount = Number(value);
   return amount > 0 && amount < 0.000001 ? "<0.000001" : amount.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 6});
@@ -159,8 +160,14 @@ async function refresh() {
   $("empty").hidden = !!data.models.length;
   for (const model of data.models) {
     const row = node("tr");
+    const identity = node("td", `${model.label} · ${model.provider} / ${model.model}`);
+    if (savedConnectionIds.has(model.model_id)) {
+      const editLink = node("a", "Edit connection");
+      editLink.href = `/settings?${new URLSearchParams({model_id: model.model_id})}`;
+      identity.append(document.createElement("br"), editLink);
+    }
+    row.append(identity);
     for (const value of [
-      `${model.label} · ${model.provider} / ${model.model}`,
       model.requests,
       model.complete,
       model.failed,
@@ -229,8 +236,10 @@ $("clear-filters").onclick = () => {
 };
 api("/models")
   .then(async (models) => {
-    for (const model of models)
+    for (const model of models) {
+      savedConnectionIds.add(model.id);
       $("filter-model").append(new Option(model.name, model.id));
+    }
     restoreFilters();
     await refresh();
     if (location.hash === "#recent-requests") {
