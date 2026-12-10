@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 45 — daily usage totals.**
+**Current release: Phase 46 — open a day’s requests.**
 
+Select a date in Daily usage (UTC) to open its recent requests. Use browser Back to return to your original report. [Phase 46 guide](docs/PHASE_46.md).
 Expand Daily usage (UTC) to compare activity across days for the applied date, model, attempt type and outcome filters. [Phase 45 guide](docs/PHASE_45.md).
 Choose Today, Last 7 days, or Month to date on Usage statistics to apply an inclusive UTC date range with the current model, attempt type, and outcome filters. [Phase 44 guide](docs/PHASE_44.md).
 Apply filters on Usage statistics, then bookmark the page to return to the same report. Clear filters returns to the full report and removes the filter values from the address. [Phase 43 guide](docs/PHASE_43.md).

@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 46 — open a day’s requests
+
+Select a date in Daily usage (UTC) to open its recent requests. Use browser Back to return to your original report.
+
 ## Phase 45 — daily usage totals
 
 Expand Daily usage (UTC) to compare activity across days for the applied date, model, attempt type and outcome filters.

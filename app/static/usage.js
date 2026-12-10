@@ -139,7 +139,17 @@ async function refresh() {
   $("days-empty").hidden = data.days.length > 0;
   for (const day of data.days) {
     const row = node("tr");
-    for (const value of [day.date, day.requests, day.failed, day.skipped, day.reported_tokens,
+    const dayUrl = new URL(url);
+    dayUrl.searchParams.set("start", day.date);
+    dayUrl.searchParams.set("end", day.date);
+    dayUrl.hash = "recent-requests";
+    const dateLink = node("a", day.date);
+    dateLink.href = dayUrl.href;
+    dateLink.setAttribute("aria-label", `View matching requests for ${day.date} UTC`);
+    const dateCell = node("td");
+    dateCell.append(dateLink);
+    row.append(dateCell);
+    for (const value of [day.requests, day.failed, day.skipped, day.reported_tokens,
       day.unknown_usage, formatCost(day.estimated_cost_usd), day.unknown_cost_requests]) {
       row.append(node("td", value));
     }
@@ -218,10 +228,14 @@ $("clear-filters").onclick = () => {
   refresh().catch(e => notice(e.message));
 };
 api("/models")
-  .then((models) => {
+  .then(async (models) => {
     for (const model of models)
       $("filter-model").append(new Option(model.name, model.id));
     restoreFilters();
-    return refresh();
+    await refresh();
+    if (location.hash === "#recent-requests") {
+      $("recent-requests").focus({preventScroll: true});
+      $("recent-requests").scrollIntoView({block: "start"});
+    }
   })
   .catch((e) => notice(e.message));
