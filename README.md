@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 25 — conversation drafts.**
+**Current release: Phase 26 — conversation search.**
 
+Find a saved chat by searching its title or message text in the sidebar. [Phase 26 guide](docs/PHASE_26.md).
 Keep an unfinished message with its conversation as you move between chats, visit Settings, or reload the page in the same browser tab. [Phase 25 guide](docs/PHASE_25.md).
 Enable Automatic in Settings → Workspace defaults to let each saved chat choose a model per turn. A manual selection in chat overrides the default for one message. [Phase 24 guide](docs/PHASE_24.md).
 Set optional monthly USD ceilings for the workspace or a saved model. Routing profiles also check whether the selected combination can fit the remaining calls and estimated cost. [Phase 23 guide](docs/PHASE_23.md).

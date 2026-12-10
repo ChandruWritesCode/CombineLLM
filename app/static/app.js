@@ -236,14 +236,26 @@ function closeStream() {
   if (stream) stream.close();
   stream = null;
 }
+let chatListVersion = 0;
+let chatSearchTimer;
+$("chat-search").addEventListener("input", () => {
+  ++chatListVersion;
+  clearTimeout(chatSearchTimer);
+  chatSearchTimer = setTimeout(() => listChats().catch(e => notice(e.message)), 180);
+});
 async function listChats() {
-  const chats = await api("/conversations");
+  const version = ++chatListVersion;
+  const query = $("chat-search").value.trim();
+  const chats = query ? await api("/conversations/search", {
+    method: "POST", body: JSON.stringify({query}),
+  }) : await api("/conversations");
+  if (version !== chatListVersion) return;
   $("chat-count").textContent = chats.length;
   $("conversations").replaceChildren();
   if (!chats.length) {
     const p = document.createElement("p");
     p.className = "empty-list";
-    p.textContent =
+    p.textContent = query ? "No matching conversations." :
       "Your next idea starts here. Saved chats will appear in this space.";
     $("conversations").append(p);
   }

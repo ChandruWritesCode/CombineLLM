@@ -96,6 +96,7 @@ main { position: relative; }
   .sidebar { padding: 12px 14px; gap: 8px; }
   .sidebar > .primary { top: 10px; right: 12px; }
   #mobile-menu-toggle { display: block; align-self: flex-start; padding: 5px 9px; font-size: 12px; }
+  body:not(.mobile-menu-open) #chat-search,
   body:not(.mobile-menu-open) #import-chat,
   body:not(.mobile-menu-open) #conversations,
   body:not(.mobile-menu-open) .chat-links { display: none; }
@@ -119,3 +120,5 @@ main { position: relative; }
 }
 @media (min-width: 651px) { #mobile-menu-toggle { display: none; } }
 @media (prefers-reduced-motion: reduce) { #jump-latest { scroll-behavior: auto; } }
+
+#chat-search { width: 100%; min-width: 0; }

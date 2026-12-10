@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 26 — conversation search
+
+Find a saved chat by searching its title or message text in the sidebar.
+
 ## Phase 25 — conversation drafts
 
 Keep an unfinished message with its conversation as you move between chats, visit Settings, or reload the page in the same browser tab.

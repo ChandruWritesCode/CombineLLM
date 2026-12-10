@@ -144,11 +144,19 @@ class Store:
         finally:
             db.close()
 
-    def list(self):
+    def list(self, query=""):
+        query = query.strip().casefold()
+        sql = "SELECT c.* FROM conversations c"
+        params = ()
         with self.connect() as db:
-            return [
-                dict(r) for r in db.execute("SELECT * FROM conversations ORDER BY updated_at DESC")
-            ]
+            if query:
+                db.create_function("casefold", 1, str.casefold, deterministic=True)
+                sql += """ WHERE instr(casefold(c.title), ?) > 0 OR EXISTS (
+                    SELECT 1 FROM messages m WHERE m.conversation_id=c.id
+                    AND instr(casefold(m.content), ?) > 0)"""
+                params = (query, query)
+            sql += " ORDER BY c.updated_at DESC, c.id"
+            return [dict(row) for row in db.execute(sql, params)]
 
     def create(self, title):
         item = {"id": str(uuid4()), "title": title, "created_at": now(), "updated_at": now()}

@@ -10,10 +10,10 @@
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/vendor/markdown-it.umd.min.js?v=15.0.3"></script>
     <script defer src="/static/markdown.js?v=21"></script>
-    <script defer src="/static/app.js?v=25"></script>
+    <script defer src="/static/app.js?v=26"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=20" />
     <link rel="stylesheet" href="/static/themes.css?v=12" />
-    <link rel="stylesheet" href="/static/chat.css?v=21" />
+    <link rel="stylesheet" href="/static/chat.css?v=26" />
     <script defer src="/static/ui.js"></script>
   </head>
   <body>
@@ -29,6 +29,7 @@
       <div class="section-label">
         Your conversations <span id="chat-count">0</span>
       </div>
+      <input type="search" id="chat-search" maxlength="200" aria-label="Search titles and messages" placeholder="Search titles and messages" />
       <nav id="conversations" aria-label="Saved conversations"></nav>
       <div class="chat-links">
         <a href="/settings">Settings</a><a href="/discover">Find a model</a><a href="/usage">Usage statistics</a>

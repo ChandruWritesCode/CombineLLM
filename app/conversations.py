@@ -46,6 +46,10 @@ class Turn(BaseModel):
     routing_profile: str | None = Field(default=None, min_length=1, max_length=40)
 
 
+class ChatSearch(BaseModel):
+    query: str = Field(max_length=200)
+
+
 class Rating(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rating: int | None = Field(ge=1, le=5)
@@ -131,6 +135,11 @@ def store(request: Request) -> Store:
 @router.get("")
 async def list_conversations(db: Store = Depends(store)):
     return db.list()
+
+
+@router.post("/search")
+async def search_conversations(body: ChatSearch, db: Store = Depends(store)):
+    return db.list(body.query)
 
 
 @router.post("", status_code=201)
