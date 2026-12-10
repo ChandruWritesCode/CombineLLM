@@ -97,6 +97,8 @@ Each phase should leave the application runnable.
 
 43. **Bookmarkable usage filters (implemented).** [Phase guide](PHASE_43.md).
 
+44. **Utc reporting shortcuts (implemented).** [Phase guide](PHASE_44.md).
+
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do
 not automatically grant API access. See [Phase 4](PHASE_4.md),

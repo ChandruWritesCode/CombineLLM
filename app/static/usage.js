@@ -188,6 +188,17 @@ async function refresh() {
   if (!groups.length) $("usage-groups").append(node("p", "No shared usage groups configured."));
   notice();
 }
+document.querySelectorAll("[data-period]").forEach(button => {
+  button.onclick = () => {
+    const today = new Date();
+    const start = new Date(today);
+    if (button.dataset.period === "week") start.setUTCDate(start.getUTCDate() - 6);
+    if (button.dataset.period === "month") start.setUTCDate(1);
+    $("start").value = start.toISOString().slice(0, 10);
+    $("end").value = today.toISOString().slice(0, 10);
+    $("filters").requestSubmit();
+  };
+});
 $("filters").onsubmit = (event) => {
   event.preventDefault();
   refresh().catch((e) => notice(e.message));

@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 44 — UTC reporting shortcuts
+
+Choose Today, Last 7 days, or Month to date on Usage statistics to apply an inclusive UTC date range with the current model, attempt type, and outcome filters.
+
 ## Phase 43 — bookmarkable usage filters
 
 Apply filters on Usage statistics, then bookmark the page to return to the same report. Clear filters returns to the full report and removes the filter values from the address.

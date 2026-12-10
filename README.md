@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 43 — bookmarkable usage filters.**
+**Current release: Phase 44 — UTC reporting shortcuts.**
 
+Choose Today, Last 7 days, or Month to date on Usage statistics to apply an inclusive UTC date range with the current model, attempt type, and outcome filters. [Phase 44 guide](docs/PHASE_44.md).
 Apply filters on Usage statistics, then bookmark the page to return to the same report. Clear filters returns to the full report and removes the filter values from the address. [Phase 43 guide](docs/PHASE_43.md).
 In Recent requests, choose View attempt to inspect the complete recorded group, ordered from first to last. The selected attempt is labeled in the dialog. [Phase 42 guide](docs/PHASE_42.md).
 Choose an outcome on Usage statistics to isolate failed, skipped, cancelled, interrupted, running or completed attempts. [Phase 41 guide](docs/PHASE_41.md).
