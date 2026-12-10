@@ -56,6 +56,7 @@ def test_outcome_and_error_counts_cover_all_matching_rows(client):
     params = {"attempt_type": "backup", "status": "failed", "model_id": "a", "start": "2026-12-03"}
     report = client.get("/api/v1/usage", params=params).json()
     assert len(report["recent"]) == 100
+    assert [(day["date"], day["requests"]) for day in report["days"]] == [("2026-12-03", 105)]
     assert report["error_counts"] == [{"code": "provider_timeout", "count": 105}]
     csv_rows = csv.DictReader(io.StringIO(client.get("/api/v1/usage/export", params=params).text))
     assert len(list(csv_rows)) == report["failed"] == 105
@@ -83,3 +84,21 @@ def test_group_history_includes_siblings_outside_filter(client):
         ("backup", "complete"),
     ]
     assert client.get("/api/v1/usage/attempt-groups/missing").status_code == 404
+
+
+def test_daily_usage_respects_utc_dates_and_unpriced_attempts(client):
+    with client.app.state.store.connect() as db:
+        db.execute("UPDATE usage_events SET status='skipped' WHERE id='legacy'")
+        db.execute(
+            "UPDATE usage_events SET estimated_cost_usd='0.125', total_tokens=23,"
+            "started_at='2026-12-02T00:00:00+00:00' WHERE id='first'"
+        )
+    report = client.get("/api/v1/usage", params={"attempt_type": "primary"}).json()
+    new, old = report["days"]
+    assert (new["date"], new["reported_tokens"], new["estimated_cost_usd"]) == (
+        "2026-12-02",
+        23,
+        "0.125",
+    )
+    assert (old["skipped"], old["unknown_cost_requests"], old["unknown_usage"]) == (1, 0, 0)
+    assert new["requests"] + old["requests"] == report["requests"]

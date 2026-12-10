@@ -135,6 +135,16 @@ async function refresh() {
   } else {
     $("error-counts").append(node("p", "No error codes recorded for these filters."));
   }
+  $("days-body").replaceChildren();
+  $("days-empty").hidden = data.days.length > 0;
+  for (const day of data.days) {
+    const row = node("tr");
+    for (const value of [day.date, day.requests, day.failed, day.skipped, day.reported_tokens,
+      day.unknown_usage, formatCost(day.estimated_cost_usd), day.unknown_cost_requests]) {
+      row.append(node("td", value));
+    }
+    $("days-body").append(row);
+  }
   $("models-body").replaceChildren();
   $("empty").hidden = !!data.models.length;
   for (const model of data.models) {

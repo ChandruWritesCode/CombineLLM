@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 45 — daily usage totals
+
+Expand Daily usage (UTC) to compare activity across days for the applied date, model, attempt type and outcome filters.
+
 ## Phase 44 — UTC reporting shortcuts
 
 Choose Today, Last 7 days, or Month to date on Usage statistics to apply an inclusive UTC date range with the current model, attempt type, and outcome filters.

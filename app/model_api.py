@@ -296,6 +296,38 @@ async def get_quality(request: Request):
     return {"groups": [dict(row) for row in rows], "scope": "User ratings of saved answers."}
 
 
+def usage_totals(**identity):
+    return {
+        **identity,
+        "requests": 0,
+        "complete": 0,
+        "failed": 0,
+        "cancelled": 0,
+        "interrupted": 0,
+        "running": 0,
+        "skipped": 0,
+        "reported_tokens": 0,
+        "unknown_usage": 0,
+        "duration_ms": 0,
+        "estimated_cost_usd": "0",
+        "unknown_cost_requests": 0,
+    }
+
+
+def add_usage(group, row):
+    group["estimated_cost_usd"] = str(
+        Decimal(group["estimated_cost_usd"]) + Decimal(row["estimated_cost_usd"] or "0")
+    )
+    group["unknown_cost_requests"] += (
+        row["status"] != "skipped" and row["estimated_cost_usd"] is None
+    )
+    group["requests"] += 1
+    group[row["status"]] += 1
+    group["reported_tokens"] += row["total_tokens"] or 0
+    group["unknown_usage"] += row["status"] != "skipped" and row["total_tokens"] is None
+    group["duration_ms"] += row["duration_ms"] or 0
+
+
 @router.get("/usage")
 async def get_usage(
     request: Request,
@@ -307,40 +339,16 @@ async def get_usage(
 ):
     rows = usage_rows(request, start, end, model_id, attempt_type, status)
     groups = {}
+    days = {}
     for row in rows:
         key = (row["model_id"], row["label"], row["provider"], row["model"])
-        group = groups.setdefault(
-            key,
-            {
-                "model_id": key[0],
-                "label": key[1],
-                "provider": key[2],
-                "model": key[3],
-                "requests": 0,
-                "complete": 0,
-                "failed": 0,
-                "cancelled": 0,
-                "interrupted": 0,
-                "running": 0,
-                "skipped": 0,
-                "reported_tokens": 0,
-                "unknown_usage": 0,
-                "duration_ms": 0,
-                "estimated_cost_usd": "0",
-                "unknown_cost_requests": 0,
-            },
-        )
-        group["estimated_cost_usd"] = str(
-            Decimal(group["estimated_cost_usd"]) + Decimal(row["estimated_cost_usd"] or "0")
-        )
-        group["unknown_cost_requests"] += (
-            row["status"] != "skipped" and row["estimated_cost_usd"] is None
-        )
-        group["requests"] += 1
-        group[row["status"]] += 1
-        group["reported_tokens"] += row["total_tokens"] or 0
-        group["unknown_usage"] += row["status"] != "skipped" and row["total_tokens"] is None
-        group["duration_ms"] += row["duration_ms"] or 0
+        if key not in groups:
+            groups[key] = usage_totals(model_id=key[0], label=key[1], provider=key[2], model=key[3])
+        day = row["started_at"][:10]
+        if day not in days:
+            days[day] = usage_totals(date=day)
+        add_usage(groups[key], row)
+        add_usage(days[day], row)
     errors = Counter(r["error_code"] for r in rows if r["error_code"])
     return {
         "error_counts": [{"code": code, "count": n} for code, n in errors.most_common()],
@@ -355,6 +363,7 @@ async def get_usage(
         "failed": sum(r["status"] == "failed" for r in rows),
         "skipped": sum(r["status"] == "skipped" for r in rows),
         "models": list(groups.values()),
+        "days": list(days.values()),
         "recent": rows[:100],
         "scope": "Requests through CombineLLM since Phase 4; not account-wide usage or billing.",
     }
