@@ -47,6 +47,7 @@ class Turn(BaseModel):
 
 
 class ChatSearch(BaseModel):
+    role: Literal["user", "assistant"] | None = None
     query: str = Field(max_length=200)
 
 
@@ -143,7 +144,7 @@ async def list_conversations(db: Store = Depends(store)):
 
 @router.post("/search")
 async def search_conversations(body: ChatSearch, db: Store = Depends(store)):
-    return db.list(body.query)
+    return db.list(body.query, body.role)
 
 
 @router.post("", status_code=201)

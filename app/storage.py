@@ -172,7 +172,7 @@ class Store:
         finally:
             db.close()
 
-    def list(self, query=""):
+    def list(self, query="", author=None):
         query = query.strip().casefold()
         sql = CONVERSATION_SELECT
         params = ()
@@ -186,9 +186,11 @@ class Store:
                 )
                 sql += """ LEFT JOIN messages m ON m.seq = (
                     SELECT hit.seq FROM messages hit WHERE hit.conversation_id=c.id
-                    AND instr(casefold(hit.content), ?) > 0 ORDER BY hit.seq LIMIT 1)
-                    WHERE m.seq IS NOT NULL OR instr(casefold(c.title), ?) > 0"""
-                params = (query, query)
+                    AND (:author IS NULL OR hit.role=:author)
+                    AND instr(casefold(hit.content), :query) > 0 ORDER BY hit.seq LIMIT 1)
+                    WHERE m.seq IS NOT NULL OR
+                        (:author IS NULL AND instr(casefold(c.title), :query) > 0)"""
+                params = {"author": author, "query": query}
             sql += " ORDER BY pinned DESC, c.updated_at DESC, c.id"
             results = []
             for row in db.execute(sql, params):

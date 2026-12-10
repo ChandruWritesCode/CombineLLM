@@ -26,6 +26,17 @@ def test_conversation_search_matches_titles_and_messages_literally():
                 if expected == second
                 else None
             )
+        with store.connect() as db:
+            db.execute(
+                """INSERT INTO messages (id,conversation_id,role,content,status,created_at)
+                VALUES ('reply',?,'assistant','10%_complete confirmed','complete','2026-01-01')""",
+                (second,),
+            )
+        for role, expected_id in [("assistant", "reply"), ("user", "example")]:
+            filtered = client.post(url, json={"query": "%_", "role": role}).json()
+            assert [item["match"]["message_id"] for item in filtered] == [expected_id]
+        assert client.post(url, json={"query": "STRASSE", "role": "user"}).json() == []
+        assert client.post(url, json={"query": "%_", "role": "invalid"}).status_code == 422
         assert client.post(url, json={"query": "missing"}).json() == []
         assert (
             client.post(url, json={"query": " "}).json()

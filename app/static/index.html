@@ -10,10 +10,10 @@
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/vendor/markdown-it.umd.min.js?v=15.0.3"></script>
     <script defer src="/static/markdown.js?v=21"></script>
-    <script defer src="/static/app.js?v=31"></script>
+    <script defer src="/static/app.js?v=32"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=20" />
     <link rel="stylesheet" href="/static/themes.css?v=12" />
-    <link rel="stylesheet" href="/static/chat.css?v=29" />
+    <link rel="stylesheet" href="/static/chat.css?v=32" />
     <script defer src="/static/ui.js"></script>
   </head>
   <body>
@@ -30,6 +30,11 @@
         Your conversations <span id="chat-count">0</span>
       </div>
       <input type="search" id="chat-search" aria-keyshortcuts="Control+K Meta+K" title="Search chats (Ctrl+K or ⌘K). Escape clears search, then returns to your draft." maxlength="200" aria-label="Search titles and messages" placeholder="Search titles and messages" />
+      <select id="search-author" aria-label="Search scope" hidden>
+        <option value="">Titles and all messages</option>
+        <option value="user">My messages</option>
+        <option value="assistant">Model answers</option>
+      </select>
       <nav id="conversations" aria-label="Saved conversations"></nav>
       <div class="chat-links">
         <a href="/settings">Settings</a><a href="/discover">Find a model</a><a href="/usage">Usage statistics</a>

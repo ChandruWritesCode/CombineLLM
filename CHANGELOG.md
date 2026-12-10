@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 32 — search by message author
+
+Type a search term, then choose My messages or Model answers to narrow the results.
+
 ## Phase 31 — return from search to your draft
 
 Press Escape in conversation search to clear the query. Press Escape with an empty search field to return to the composer.

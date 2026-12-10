@@ -265,7 +265,11 @@ $("chat-search").addEventListener("keydown", (event) => {
       document.body.classList.contains("mobile-menu-open")) $("mobile-menu-toggle").click();
   $("prompt").focus();
 });
+$("search-author").onchange = () => listChats().catch(e => notice(e.message));
 $("chat-search").addEventListener("input", () => {
+  const empty = !$("chat-search").value.trim();
+  $("search-author").hidden = empty;
+  if (empty) $("search-author").value = "";
   ++chatListVersion;
   clearTimeout(chatSearchTimer);
   chatSearchTimer = setTimeout(() => listChats().catch(e => notice(e.message)), 180);
@@ -274,7 +278,7 @@ async function listChats() {
   const version = ++chatListVersion;
   const query = $("chat-search").value.trim();
   const chats = query ? await api("/conversations/search", {
-    method: "POST", body: JSON.stringify({query}),
+    method: "POST", body: JSON.stringify({query, role: $("search-author").value || null}),
   }) : await api("/conversations");
   if (version !== chatListVersion) return;
   $("chat-count").textContent = chats.length;
