@@ -3,6 +3,7 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from math import ceil
+from statistics import median
 from typing import Literal
 
 from fastapi import APIRouter, Query, Request
@@ -19,13 +20,26 @@ router = APIRouter(prefix="/api/v1", tags=["recommendations"])
 def _observations(store, model_id):
     with store.connect() as db:
         rows = db.execute(
-            "SELECT status FROM usage_events WHERE model_id=? "
+            "SELECT status,duration_ms FROM usage_events WHERE model_id=? "
             "AND source!='connection_test' AND status IN ('complete','failed') "
             "ORDER BY started_at DESC LIMIT 20",
             (model_id,),
         ).fetchall()
     completed = sum(row["status"] == "complete" for row in rows)
-    return {"observed_requests": len(rows), "completed": completed, "failed": len(rows) - completed}
+    durations = [
+        row["duration_ms"]
+        for row in rows
+        if row["status"] == "complete"
+        and row["duration_ms"] is not None
+        and row["duration_ms"] >= 0
+    ]
+    return {
+        "observed_requests": len(rows),
+        "completed": completed,
+        "failed": len(rows) - completed,
+        "timed_completions": len(durations),
+        "median_duration_ms": median(durations) if durations else None,
+    }
 
 
 def _price(config):

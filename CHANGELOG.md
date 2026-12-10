@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 33 — observed model response times
+
+Open Compare my models to see each connection’s median completion time and how many timed calls contributed.
+
 ## Phase 32 — search by message author
 
 Type a search term, then choose My messages or Model answers to narrow the results.

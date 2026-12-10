@@ -160,7 +160,9 @@ async function loadRecommendations() {
     const details = document.createElement("small");
     const price = model.cost_per_1k_each_usd == null
       ? "price unknown" : `$${Number(model.cost_per_1k_each_usd).toFixed(6)} per 1k input + 1k output tokens`;
-    details.textContent = `${price} · ${model.completed}/${model.observed_requests} recent completed attempts${model.reasons.length ? " · " + model.reasons.join("; ") : ""}`;
+    const timing = model.median_duration_ms == null ? "No completion times yet"
+      : `Median ${(model.median_duration_ms / 1000).toLocaleString(undefined, {maximumFractionDigits: 2})} s across ${model.timed_completions} timed completion${model.timed_completions === 1 ? "" : "s"}`;
+    details.textContent = `${price} · ${timing} · ${model.completed}/${model.observed_requests} recent completed attempts${model.reasons.length ? " · " + model.reasons.join("; ") : ""}`;
     copy.append(title, details);
     const choose = document.createElement("button");
     choose.className = "quiet";

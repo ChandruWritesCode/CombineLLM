@@ -95,3 +95,40 @@ def test_warning_budget_is_deprioritized():
             next(m for m in result["models"] if m["model_id"] == ids[0])["budget_status"]
             == "exceeded"
         )
+
+
+def test_completion_times_use_only_recent_successful_timed_attempts():
+    with TestClient(create_app(Settings(_env_file=None, environment="test"))) as client:
+        mid = client.post(
+            "/api/v1/models",
+            json={
+                "name": "Timed",
+                "kind": "ollama",
+                "model": "timed",
+                "base_url": "http://localhost:11434/v1",
+            },
+        ).json()["id"]
+
+        def report():
+            return client.get("/api/v1/recommendations").json()["models"][0]
+
+        assert report()["median_duration_ms"] is None
+        with client.app.state.store.connect() as db:
+            events = (
+                [("saved_chat", "complete", 8000)]
+                + [("saved_chat", "complete", None)] * 17
+                + [
+                    ("saved_chat", "complete", 100),
+                    ("saved_chat", "complete", 400),
+                    ("saved_chat", "failed", 9000),
+                    ("connection_test", "complete", 10000),
+                ]
+            )
+            for i, (source, status, duration) in enumerate(events):
+                db.execute(
+                    "INSERT INTO usage_events (id,model_id,source,status,started_at,duration_ms) "
+                    "VALUES (?,?,?,?,?,?)",
+                    (str(i), mid, source, status, f"2026-12-01T00:00:{i:02d}+00:00", duration),
+                )
+        result = report()
+        assert (result["timed_completions"], result["median_duration_ms"]) == (2, 250)
