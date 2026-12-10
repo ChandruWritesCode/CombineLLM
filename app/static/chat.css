@@ -124,3 +124,5 @@ main { position: relative; }
 #chat-search { width: 100%; min-width: 0; }
 
 #conversations .chat-excerpt { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: normal; opacity: .85; margin-top: .25rem; }
+
+.message.search-destination:focus { outline: 2px solid var(--chat-accent); outline-offset: -2px; scroll-margin-block-start: 6px; }

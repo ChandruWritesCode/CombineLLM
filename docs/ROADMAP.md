@@ -67,7 +67,7 @@ Each phase should leave the application runnable.
 
 28. **Search result excerpts (implemented).** [Phase guide](PHASE_28.md).
 
-Upcoming Phase 29 will open a search result at the matching saved message.
+29. **Open the matching message (implemented).** [Phase guide](PHASE_29.md).
 
 The scope was revised at the user's request: settings and basic usage moved into
 Phase 4; ordered fallback and coordination are opt-in. Website subscriptions do

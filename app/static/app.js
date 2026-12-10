@@ -279,7 +279,7 @@ async function listChats() {
       chat.id === selected ? "page" : "false",
     );
     button.disabled = sending;
-    button.onclick = () => openChat(chat.id).catch((e) => notice(e.message));
+    button.onclick = () => openChat(chat.id, chat.match?.message_id).catch((e) => notice(e.message));
     $("conversations").append(button);
   }
 }
@@ -503,7 +503,7 @@ function resetRouting() {
     $("use-fallback").checked = false;
   }
 }
-async function openChat(id) {
+async function openChat(id, matchId = null) {
   const version = ++viewVersion;
   const chat = await api(`/conversations/${id}`);
   if (version !== viewVersion) return;
@@ -543,7 +543,16 @@ async function openChat(id) {
   if (running) attach(id, running.id);
   controls();
   await listChats();
-  $("thread").scrollTop = $("thread").scrollHeight;
+  if (version !== viewVersion) return;
+  const destination = matchId && document.getElementById(`message-${matchId}`);
+  if (destination) {
+    destination.tabIndex = -1;
+    destination.classList.add("search-destination");
+    destination.focus({preventScroll: true});
+    destination.scrollIntoView({block: "start", behavior: "instant"});
+  } else {
+    $("thread").scrollTop = $("thread").scrollHeight;
+  }
   updateJumpButton();
 }
 $("new-chat").onclick = async () => {
