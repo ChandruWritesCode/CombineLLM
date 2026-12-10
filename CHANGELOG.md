@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 36 — workspace automatic routing priorities
+
+Choose the priority for built-in Automatic routing in Settings → Workspace defaults. Options are Balanced, Lowest entered price, Recent completion rate and Fastest observed completion.
+
 ## Phase 35 — timing evidence in chat
 
 Speed-based routing profiles now show the selected models’ observed median durations and sample counts in the chat preview and in Response details.

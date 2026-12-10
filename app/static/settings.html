@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/static/styles.css" />
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/common.js"></script>
-    <script defer src="/static/settings.js?v=24"></script>
+    <script defer src="/static/settings.js?v=36"></script>
     <script defer src="/static/model-picker.js?v=22"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=10" />
     <link rel="stylesheet" href="/static/themes.css?v=11" />
@@ -66,6 +66,7 @@
           <form id="defaults-form" class="form-grid">
             <label class="full"><span><input id="automatic-default" type="checkbox"> Use Automatic by default in chat</span>
               <small>Choose a model for each turn and try eligible alternatives if it fails before replying. Each attempted provider receives the chat context.</small></label>
+            <label>Automatic routing priority<select id="automatic-priority"><option value="balanced">Balanced</option><option value="lowest_cost">Lowest entered price</option><option value="reliable">Recent completion rate</option><option value="fastest_observed">Fastest observed completion</option></select></label>
             <label class="full"><span><input id="automatic-multi" type="checkbox"> Allow multi-model answers in Automatic</span>
               <small>Review requests can use two models and three calls. Preview the plan in chat.</small></label>
             <label

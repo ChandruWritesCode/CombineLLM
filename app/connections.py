@@ -101,11 +101,14 @@ class Connection(BaseModel):
         return self
 
 
+RoutingPriority = Literal["balanced", "lowest_cost", "reliable", "fastest_observed"]
+
+
 class RoutingProfile(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=40)
     mode: Literal["single", "review", "split"] = "single"
-    priority: Literal["balanced", "lowest_cost", "reliable", "fastest_observed"] = "balanced"
+    priority: RoutingPriority = "balanced"
     max_calls: int = Field(default=1, ge=1, le=4)
     max_estimated_cost_usd: Money | None = None
 
@@ -128,6 +131,7 @@ class RelatedModel(BaseModel):
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     default_model_id: str | None = None
+    automatic_priority: RoutingPriority = "balanced"
     automatic_default: bool = False
     automatic_multi_model: bool = False
     fallback_model_ids: list[str] = Field(default_factory=list, max_length=3)

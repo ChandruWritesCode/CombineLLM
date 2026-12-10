@@ -210,6 +210,7 @@ class AutomaticPreview(BaseModel):
 def automatic_plan(app, conversation_id, content, local_only, *, single_only=False, task_hint=None):
     registry = app.state.connections
     prefs = registry.preferences()
+    priority = "balanced" if single_only else prefs.automatic_priority
     task = None
     for hint, words in (
         ("code", r"code|debug|function|python|javascript|sql"),
@@ -230,7 +231,7 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
         try:
             plan = prepare_profile(
                 app,
-                RoutingProfile(name="Automatic", mode="review", max_calls=3),
+                RoutingProfile(name="Automatic", mode="review", max_calls=3, priority=priority),
                 conversation_id,
                 content,
                 task,
@@ -243,13 +244,14 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
             return {
                 **plan,
                 "fallback_ids": [],
-                "reason": "The first model drafts and revises. The second reviews.",
+                "reason": "The first model drafts and revises. The second reviews. "
+                + plan["reason"],
             }
 
     chars = (
         registry.store.context_chars(conversation_id, content) if conversation_id else len(content)
     )
-    comparison = compare_models(app, local_only, task, chars)
+    comparison = compare_models(app, local_only, task, chars, priority=priority)
     eligible = [m for m in comparison["models"] if m["eligible"]]
     if not eligible:
         raise HTTPException(422, unavailable_reason(comparison))
@@ -265,7 +267,18 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
         config.get("input_price_per_million"),
         config.get("output_price_per_million"),
     )
+    reason = f"Selected {first['name']} for {task or 'general use'}."
+    if priority == "fastest_observed":
+        reason += " " + timing_evidence(first)
+    else:
+        labels = {
+            "balanced": "balanced selection",
+            "lowest_cost": "entered price",
+            "reliable": "recent completion rate",
+        }
+        reason += f" Routing priority: {labels[priority]}."
     return {
+        "priority": priority,
         "mode": "single",
         "calls": 1,
         "primary_model_id": first["model_id"],
@@ -275,10 +288,7 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
         "estimated_cost_usd": str(estimate) if estimate is not None else None,
         "fallback_ids": [m["model_id"] for m in backups],
         "fallback_names": [m["name"] for m in backups],
-        "reason": (
-            f"Selected {first['name']} for {task or 'general use'} "
-            "using local outcomes and configured prices."
-        ),
+        "reason": reason,
     }
 
 

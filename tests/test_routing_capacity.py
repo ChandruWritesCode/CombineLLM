@@ -133,3 +133,33 @@ def test_speed_profile_needs_three_samples_and_honors_cost_limit(client):
     settings["max_estimated_cost_usd"] = "0"
     client.put("/api/v1/settings", json={"routing_profiles": [settings]}).raise_for_status()
     assert preview(client).json()["primary_model_id"] == cheap
+
+
+def test_workspace_priority_applies_to_builtin_single_fallback_and_review(client, monkeypatch):
+    from tests.test_auto_selection import FakeModel, wait_for_answer
+
+    monkeypatch.setattr("app.model_api.APIProvider", FakeModel)
+    specialist = add(client, "Specialist", rate="2", task_tags=["code"])
+    cheap = add(client, "Cheap", rate="0")
+    other = add(client, "Other", rate="1")
+    url = "/api/v1/routing/automatic/preview"
+    turn = {"content": "Debug Python code"}
+    assert client.post(url, json=turn).json()["primary_model_id"] == specialist
+    client.put(
+        "/api/v1/settings",
+        json={
+            "automatic_default": True,
+            "automatic_priority": "lowest_cost",
+            "automatic_multi_model": True,
+        },
+    ).raise_for_status()
+    assert client.get("/api/v1/settings").json()["automatic_priority"] == "lowest_cost"
+    plan = client.post(url, json=turn).json()
+    assert plan["primary_model_id"] == cheap and plan["fallback_ids"] == [other, specialist]
+    review = client.post(url, json={"content": "Review Python code"}).json()
+    assert review["primary_model_id"] == cheap and review["collaborator_model_id"] == other
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    client.post(f"/api/v1/conversations/{cid}/messages", json=turn).raise_for_status()
+    answer = wait_for_answer(client, cid)
+    assert answer["model_id"] == cheap and answer["selection_reason"] == plan["reason"]
+    assert client.put("/api/v1/settings", json={"automatic_priority": "invalid"}).status_code == 422
