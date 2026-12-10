@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 28 — search result excerpts
+
+Search results now show a short excerpt from the earliest saved message containing your search text. The label identifies who wrote it.
+
 ## Phase 27 — pinned conversations
 
 Pin frequently used conversations above the rest of the chat list and search results.

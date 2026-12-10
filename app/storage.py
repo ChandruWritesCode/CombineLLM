@@ -17,12 +17,32 @@ def now():
     return datetime.now(UTC).isoformat()
 
 
-CONVERSATION_SELECT = """SELECT c.*, (p.key IS NOT NULL) AS pinned FROM conversations c
+CONVERSATION_FROM = """ FROM conversations c
     LEFT JOIN preferences p ON p.key = 'pin:' || c.id"""
+
+
+CONVERSATION_FIELDS = "c.*, (p.key IS NOT NULL) AS pinned"
+CONVERSATION_SELECT = "SELECT " + CONVERSATION_FIELDS + CONVERSATION_FROM
 
 
 def conversation_summary(row):
     return {**row, "pinned": bool(row["pinned"])}
+
+
+def search_excerpt(content, folded_query):
+    # Case folding can expand a character, so translate the match back to the source text.
+    folded_index = content.casefold().index(folded_query)
+    start = folded_index
+    if not content.isascii():
+        for start, char in enumerate(content):
+            folded_index -= len(char.casefold())
+            if folded_index < 0:
+                break
+    left = max(0, start - 36)
+    right = min(len(content), start + 104)
+    return (
+        ("…" if left else "") + content[left:right].strip() + ("…" if right < len(content) else "")
+    )
 
 
 class Store:
@@ -159,12 +179,34 @@ class Store:
         with self.connect() as db:
             if query:
                 db.create_function("casefold", 1, str.casefold, deterministic=True)
-                sql += """ WHERE instr(casefold(c.title), ?) > 0 OR EXISTS (
-                    SELECT 1 FROM messages m WHERE m.conversation_id=c.id
-                    AND instr(casefold(m.content), ?) > 0)"""
+                sql = (
+                    "SELECT m.id AS match_id, m.role, m.content, "
+                    + CONVERSATION_FIELDS
+                    + CONVERSATION_FROM
+                )
+                sql += """ LEFT JOIN messages m ON m.seq = (
+                    SELECT hit.seq FROM messages hit WHERE hit.conversation_id=c.id
+                    AND instr(casefold(hit.content), ?) > 0 ORDER BY hit.seq LIMIT 1)
+                    WHERE m.seq IS NOT NULL OR instr(casefold(c.title), ?) > 0"""
                 params = (query, query)
             sql += " ORDER BY pinned DESC, c.updated_at DESC, c.id"
-            return [conversation_summary(row) for row in db.execute(sql, params)]
+            results = []
+            for row in db.execute(sql, params):
+                item = conversation_summary(row)
+                if query:
+                    match_id = item.pop("match_id")
+                    role, content = item.pop("role"), item.pop("content")
+                    item["match"] = (
+                        {
+                            "message_id": match_id,
+                            "role": role,
+                            "excerpt": search_excerpt(content, query),
+                        }
+                        if match_id
+                        else None
+                    )
+                results.append(item)
+            return results
 
     def create(self, title):
         item = {"id": str(uuid4()), "title": title, "created_at": now(), "updated_at": now()}

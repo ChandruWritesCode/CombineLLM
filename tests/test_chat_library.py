@@ -20,6 +20,12 @@ def test_conversation_search_matches_titles_and_messages_literally():
             rows = client.post(url, json={"query": term}).json()
             assert [r["id"] for r in rows] == [expected]
             assert "messages" not in rows[0]
+            assert "content" not in rows[0]
+            assert rows[0]["match"] == (
+                {"message_id": "example", "role": "user", "excerpt": "Plan is 10%_complete"}
+                if expected == second
+                else None
+            )
         assert client.post(url, json={"query": "missing"}).json() == []
         assert (
             client.post(url, json={"query": " "}).json()
@@ -52,3 +58,12 @@ def test_pin_is_persistent_idempotent_and_local_to_workspace():
             assert not db.execute(
                 "SELECT 1 FROM preferences WHERE key=?", ("pin:" + older,)
             ).fetchone()
+
+
+def test_excerpt_centers_unicode_match_in_long_content():
+    from app.storage import search_excerpt
+
+    excerpt = search_excerpt("ß" * 300 + "Straße" + "x" * 250, "strasse")
+    assert "Straße" in excerpt
+    assert excerpt.startswith("…") and excerpt.endswith("…")
+    assert len(excerpt) <= 142

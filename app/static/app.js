@@ -266,7 +266,13 @@ async function listChats() {
   for (const chat of chats) {
     const button = document.createElement("button");
     button.textContent = chat.pinned ? "★ " + chat.title : chat.title;
-    if (chat.pinned) button.setAttribute("aria-label", "Pinned: " + chat.title);
+    if (chat.match) {
+      const excerpt = document.createElement("small");
+      excerpt.className = "chat-excerpt";
+      excerpt.textContent = (chat.match.role === "user" ? "You · " : "Answer · ") + chat.match.excerpt;
+      button.append(excerpt);
+    }
+    if (chat.pinned) button.setAttribute("aria-label", "Pinned: " + button.textContent.slice(2));
     button.className = chat.id === selected ? "active" : "";
     button.setAttribute(
       "aria-current",

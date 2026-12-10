@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 27 — pinned conversations.**
+**Current release: Phase 28 — search result excerpts.**
 
+Search results now show a short excerpt from the earliest saved message containing your search text. The label identifies who wrote it. [Phase 28 guide](docs/PHASE_28.md).
 Pin frequently used conversations above the rest of the chat list and search results. [Phase 27 guide](docs/PHASE_27.md).
 Find a saved chat by searching its title or message text in the sidebar. [Phase 26 guide](docs/PHASE_26.md).
 Keep an unfinished message with its conversation as you move between chats, visit Settings, or reload the page in the same browser tab. [Phase 25 guide](docs/PHASE_25.md).
