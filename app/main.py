@@ -17,6 +17,7 @@ from app.conversations import Generations
 from app.conversations import router as conversations_router
 from app.diagnostics import router as diagnostics_router
 from app.model_api import router as model_router
+from app.model_discovery import router as model_discovery_router
 from app.oauth import router as oauth_router
 from app.profiles import router as profiles_router
 from app.providers.base import ProviderError
@@ -50,14 +51,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
-        version="0.21.0",
-        description="Self-hosted LLM backend. Phase 21: rendered chat and mobile layout.",
+        version="0.22.0",
+        description="Self-hosted LLM backend. Phase 22: provider model discovery.",
         lifespan=lifespan,
     )
     application.state.settings = settings
     application.include_router(router)
     application.include_router(conversations_router)
     application.include_router(model_router)
+    application.include_router(model_discovery_router)
     application.include_router(recommendations_router)
     application.include_router(diagnostics_router)
     application.include_router(quota_router)

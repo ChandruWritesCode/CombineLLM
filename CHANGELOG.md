@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 22 — provider model discovery
+
+Browse a saved provider’s model list from Settings and use a returned ID in chat.
+
 ## Phase 21 — formatted chat and mobile layout
 
 - Rendered assistant Markdown with headings, lists, tables, quotes, links, and

@@ -109,6 +109,7 @@ async function load() {
     );
     const actions = node("div", null, "model-actions");
     actions.append(actionButton("Edit", () => edit(model)));
+    actions.append(actionButton("Browse provider models", () => browseProviderModels(model)));
     actions.append(
       actionButton(model.enabled ? "Disable" : "Enable", async () => {
         try {

@@ -8,7 +8,8 @@
     <link rel="stylesheet" href="/static/styles.css" />
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/common.js"></script>
-    <script defer src="/static/settings.js?v=20"></script>
+    <script defer src="/static/settings.js?v=22"></script>
+    <script defer src="/static/model-picker.js?v=22"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=10" />
     <link rel="stylesheet" href="/static/themes.css?v=11" />
     <script defer src="/static/ui.js"></script>
@@ -286,6 +287,23 @@
           </button>
         </div>
       </form>
+    </dialog>
+    <dialog id="model-picker" aria-labelledby="picker-title">
+      <h2 id="picker-title">Browse provider models</h2>
+      <p id="picker-provider"></p>
+      <p id="picker-status" role="status"></p>
+      <div id="picker-results" class="form-grid" hidden>
+        <label class="full">Search this list<input id="picker-search" type="search" placeholder="Model name or ID" /></label>
+        <label class="full">Provider models<select id="picker-model"></select></label>
+        <small id="picker-limits" class="full"></small>
+        <label class="full">New connection name<input id="picker-name" maxlength="100" /></label>
+      </div>
+      <p>Add a connection to keep both models in chat, or edit the existing connection to switch its model.</p>
+      <div class="dialog-actions">
+        <button id="picker-close" type="button" class="quiet">Close</button>
+        <button id="picker-edit" type="button" class="quiet" disabled>Edit existing connection</button>
+        <button id="picker-add" type="button" class="primary" disabled>Add connection</button>
+      </div>
     </dialog>
     <dialog id="confirm-dialog" aria-labelledby="confirm-title">
       <h2 id="confirm-title">Confirm action</h2>

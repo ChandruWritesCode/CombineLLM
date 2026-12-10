@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 21 — formatted chat and mobile layout.**
+**Current release: Phase 22 — provider model discovery.**
 
+Browse a saved provider’s model list from Settings and use a returned ID in chat. [Phase 22 guide](docs/PHASE_22.md).
 Connect Gemini, OpenAI, Anthropic, OpenRouter, Ollama, or compatible text APIs.
 Provider availability depends on the service and your account; backend health does
 not guarantee a successful model response.

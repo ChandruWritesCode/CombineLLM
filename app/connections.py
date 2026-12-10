@@ -116,6 +116,14 @@ class RoutingProfile(BaseModel):
         return self
 
 
+class RelatedModel(BaseModel):
+    """Only display name and model identity may change when reusing a credential."""
+
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    name: str = Field(min_length=1, max_length=100)
+    model: str = Field(min_length=1, max_length=200, pattern=r"^[a-zA-Z0-9_./:@+-]+$")
+
+
 class Preferences(BaseModel):
     model_config = ConfigDict(extra="forbid")
     default_model_id: str | None = None
@@ -191,22 +199,27 @@ class Connections:
             "created_at": row["created_at"],
         }
 
-    def get(self, model_id):
+    def _row(self, model_id):
         with self.store.connect() as db:
             row = db.execute("SELECT * FROM model_connections WHERE id=?", (model_id,)).fetchone()
         if row is None:
             raise HTTPException(404, "Model connection not found")
-        return self.public(row)
+        return row
+
+    def get(self, model_id):
+        return self.public(self._row(model_id))
 
     def secret(self, model_id):
-        with self.store.connect() as db:
-            row = db.execute(
-                "SELECT credential FROM model_connections WHERE id=?", (model_id,)
-            ).fetchone()
-        if row is None:
-            raise HTTPException(404, "Model connection not found")
+        return self._unlock(self._row(model_id)["credential"])
+
+    def get_with_secret(self, model_id):
+        """Read the destination and its matching credential from the same saved revision."""
+        row = self._row(model_id)
+        return self.public(row), self._unlock(row["credential"])
+
+    def _unlock(self, credential):
         try:
-            return self.cipher.decrypt(row[0].encode()).decode() if row[0] else ""
+            return self.cipher.decrypt(credential.encode()).decode() if credential else ""
         except InvalidToken as exc:
             raise HTTPException(
                 503, "Stored credential cannot be unlocked; restore its key file"
@@ -246,6 +259,33 @@ class Connections:
                 (model_id, json.dumps(config), credential, auth if key else "none", now()),
             )
         return self.get(model_id)
+
+    def add_related(self, model_id, choice: RelatedModel):
+        new_id = str(uuid4())
+        with self.store.connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            source = db.execute(
+                "SELECT * FROM model_connections WHERE id=?", (model_id,)
+            ).fetchone()
+            if source is None:
+                raise HTTPException(404, "Source connection no longer exists")
+            config = json.loads(source["config"])
+            if config["kind"] == "gemini" and any(c in choice.model for c in "/:"):
+                raise HTTPException(422, "Choose a Gemini model ID without a prefix")
+            config.update(
+                name=choice.name,
+                model=choice.model,
+                context_limit_chars=None,
+                task_tags=[],
+                input_price_per_million=None,
+                output_price_per_million=None,
+            )
+            db.execute(
+                "INSERT INTO model_connections (id,config,credential,auth_method,created_at) "
+                "VALUES (?,?,?,?,?)",
+                (new_id, json.dumps(config), source["credential"], source["auth_method"], now()),
+            )
+        return self.get(new_id)
 
     def delete(self, model_id):
         self.get(model_id)
