@@ -35,18 +35,37 @@ async function showAttempts(event) {
   }
 }
 
+const filterFields = {
+  start: "start", end: "end", model_id: "filter-model",
+  attempt_type: "filter-attempt", status: "filter-status",
+};
+
+function restoreFilters() {
+  const params = new URLSearchParams(location.search);
+  for (const [key, id] of Object.entries(filterFields)) {
+    const field = $(id);
+    const value = params.get(key) || "";
+    if (key === "model_id" && value && !Array.from(field.options).some(o => o.value === value)) {
+      field.append(new Option("Historical model connection", value));
+    }
+    field.value = value;
+    if (!field.value) field.value = "";
+  }
+}
+
 async function refresh() {
   const version = ++refreshVersion;
   const params = new URLSearchParams();
-  for (const id of ["start", "end"])
-    if ($(id).value) params.set(id, $(id).value);
-  if ($("filter-model").value) params.set("model_id", $("filter-model").value);
-  if ($("filter-attempt").value) params.set("attempt_type", $("filter-attempt").value);
-  if ($("filter-status").value) params.set("status", $("filter-status").value);
+  for (const [key, id] of Object.entries(filterFields)) {
+    if ($(id).value) params.set(key, $(id).value);
+  }
   const [data, budgets, quality, limits, quota, spending] = await Promise.all([
     api(`/usage?${params}`), api("/budgets"), api("/quality"), api("/limits"), api("/quota"), api("/spending"),
   ]);
   if (version !== refreshVersion) return;
+  const url = new URL(location.href);
+  url.search = params.toString();
+  history.replaceState(null, "", url);
   $("export").href = `/api/v1/usage/export?${params}`;
   $("summary").replaceChildren();
   for (const [label, value] of [
@@ -173,10 +192,15 @@ $("filters").onsubmit = (event) => {
   event.preventDefault();
   refresh().catch((e) => notice(e.message));
 };
+$("clear-filters").onclick = () => {
+  $("filters").reset();
+  refresh().catch(e => notice(e.message));
+};
 api("/models")
   .then((models) => {
     for (const model of models)
       $("filter-model").append(new Option(model.name, model.id));
+    restoreFilters();
     return refresh();
   })
   .catch((e) => notice(e.message));

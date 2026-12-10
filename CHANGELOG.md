@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 43 — bookmarkable usage filters
+
+Apply filters on Usage statistics, then bookmark the page to return to the same report. Clear filters returns to the full report and removes the filter values from the address.
+
 ## Phase 42 — related attempt history
 
 In Recent requests, choose View attempt to inspect the complete recorded group, ordered from first to last. The selected attempt is labeled in the dialog.
