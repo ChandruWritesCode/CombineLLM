@@ -223,3 +223,20 @@ def test_adapter_streams_and_usage(kind):
     result = asyncio.run(run())
     assert result[0].text == "Hello"
     assert result[-1].usage.total_tokens == 5
+
+
+def test_status_patch_preserves_current_config_and_saved_key(client):
+    mid = client.post("/api/v1/models", json=config()).json()["id"]
+    path = f"/api/v1/models/{mid}"
+    updated = config(
+        name="Renamed", model="replacement", api_key="simulated", monthly_request_limit=7
+    )
+    saved = client.put(path, json=updated).json()
+    for enabled in [False, False, True]:
+        assert client.patch(path, json={"enabled": enabled}).json() == {"enabled": enabled}
+        assert client.app.state.connections.get(mid) == {**saved, "enabled": enabled}
+        assert client.app.state.connections.secret(mid) == "simulated"
+    assert client.patch(path, json={"enabled": "false"}).status_code == 422
+    assert client.patch(path, json={"enabled": False, "name": "stale"}).status_code == 422
+    client.delete(path).raise_for_status()
+    assert client.patch(path, json={"enabled": True}).status_code == 404

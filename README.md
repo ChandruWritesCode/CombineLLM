@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 48 — connection usage shortcuts.**
+**Current release: Phase 49 — safe connection status updates.**
 
+Enable or disable a saved model directly from its card. The action updates only its enabled flag, even when the list was opened before a later edit to the connection. [Phase 49 guide](docs/PHASE_49.md).
 Choose View usage on a saved model connection to open its filtered report. From the By model table, Edit connection opens that connection in Settings. [Phase 48 guide](docs/PHASE_48.md).
 In Settings, search your saved connections by display name, provider kind, model ID or task tag. Combine the search with Enabled or Disabled to narrow the list. [Phase 47 guide](docs/PHASE_47.md).
 Select a date in Daily usage (UTC) to open its recent requests. Use browser Back to return to your original report. [Phase 46 guide](docs/PHASE_46.md).

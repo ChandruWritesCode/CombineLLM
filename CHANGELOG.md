@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 49 — safe connection status updates
+
+Enable or disable a saved model directly from its card. The action updates only its enabled flag, even when the list was opened before a later edit to the connection.
+
 ## Phase 48 — connection usage shortcuts
 
 Choose View usage on a saved model connection to open its filtered report. From the By model table, Edit connection opens that connection in Settings.

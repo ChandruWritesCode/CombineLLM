@@ -15,7 +15,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import SecretStr
 
 from app.config import Settings
-from app.connections import Connection, Preferences, RelatedModel
+from app.connections import Connection, ConnectionStatusUpdate, Preferences, RelatedModel
 from app.costs import current_budgets, estimate, total_cost
 from app.limits import current_limits, limit_reason
 from app.policies import cool_down, remaining
@@ -192,6 +192,11 @@ async def create_model(body: Connection, request: Request):
 @router.post("/models/{model_id}/related", status_code=201)
 async def add_related_model(model_id: str, body: RelatedModel, request: Request):
     return request.app.state.connections.add_related(model_id, body)
+
+
+@router.patch("/models/{model_id}")
+async def set_model_status(model_id: str, body: ConnectionStatusUpdate, request: Request):
+    return request.app.state.connections.set_enabled(model_id, body.enabled)
 
 
 @router.put("/models/{model_id}")

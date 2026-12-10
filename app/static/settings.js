@@ -122,17 +122,20 @@ function renderConnections() {
     actions.append(usage);
     actions.append(actionButton("Browse provider models", () => browseProviderModels(model)));
     actions.append(
-      actionButton(model.enabled ? "Disable" : "Enable", async () => {
+      actionButton(model.enabled ? "Disable" : "Enable", async (event) => {
+        const toggle = event.currentTarget;
+        toggle.disabled = true;
         try {
-          const { id, has_key, auth_method, created_at, ...config } = model;
-          await api(`/models/${id}`, {
-            method: "PUT",
-            body: JSON.stringify({ ...config, enabled: !model.enabled }),
+          await api(`/models/${model.id}`, {
+            method: "PATCH",
+            body: JSON.stringify({ enabled: !model.enabled }),
           });
           await load();
           notice("Model updated.");
         } catch (e) {
           notice(e.message);
+        } finally {
+          toggle.disabled = false;
         }
       }),
     );

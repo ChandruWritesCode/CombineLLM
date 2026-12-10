@@ -16,6 +16,11 @@ from app.costs import Money
 from app.storage import now
 
 
+class ConnectionStatusUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    enabled: bool = Field(strict=True)
+
+
 class Connection(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     name: str = Field(min_length=1, max_length=100)
@@ -268,6 +273,17 @@ class Connections:
                 (model_id, json.dumps(config), credential, auth if key else "none", now()),
             )
         return self.get(model_id)
+
+    def set_enabled(self, model_id, enabled):
+        with self.store.connect() as db:
+            updated = db.execute(
+                "UPDATE model_connections SET config=json_set(config, '$.enabled', json(?)) "
+                "WHERE id=?",
+                (json.dumps(enabled), model_id),
+            )
+            if updated.rowcount == 0:
+                raise HTTPException(404, "Model connection not found")
+        return {"enabled": enabled}
 
     def add_related(self, model_id, choice: RelatedModel):
         new_id = str(uuid4())
