@@ -11,6 +11,7 @@ async function refresh() {
     if ($(id).value) params.set(id, $(id).value);
   if ($("filter-model").value) params.set("model_id", $("filter-model").value);
   if ($("filter-attempt").value) params.set("attempt_type", $("filter-attempt").value);
+  if ($("filter-status").value) params.set("status", $("filter-status").value);
   const [data, budgets, quality, limits, quota, spending] = await Promise.all([
     api(`/usage?${params}`), api("/budgets"), api("/quality"), api("/limits"), api("/quota"), api("/spending"),
   ]);
@@ -76,6 +77,14 @@ async function refresh() {
     $("quality").append(card);
   }
   if (!quality.groups.length) $("quality").append(node("p", "Rate a completed answer in chat to see it here."));
+  $("error-counts").replaceChildren();
+  if (data.error_counts.length) {
+    for (const error of data.error_counts) {
+      $("error-counts").append(node("p", `${error.code} · ${error.count} matching attempt${error.count === 1 ? "" : "s"}`));
+    }
+  } else {
+    $("error-counts").append(node("p", "No error codes recorded for these filters."));
+  }
   $("models-body").replaceChildren();
   $("empty").hidden = !!data.models.length;
   for (const model of data.models) {

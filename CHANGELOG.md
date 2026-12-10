@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 41 — usage outcomes and error counts
+
+Choose an outcome on Usage statistics to isolate failed, skipped, cancelled, interrupted, running or completed attempts.
+
 ## Phase 40 — usage by attempt type
 
 Filter Usage statistics and its CSV export to primary chat attempts, backups, coordinated steps or connection tests.

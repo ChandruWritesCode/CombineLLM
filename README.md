@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 40 — usage by attempt type.**
+**Current release: Phase 41 — usage outcomes and error counts.**
 
+Choose an outcome on Usage statistics to isolate failed, skipped, cancelled, interrupted, running or completed attempts. [Phase 41 guide](docs/PHASE_41.md).
 Filter Usage statistics and its CSV export to primary chat attempts, backups, coordinated steps or connection tests. [Phase 40 guide](docs/PHASE_40.md).
 After a backup delivers an answer, the collapsed Response details row names the connection and its backup position. Expand the row to inspect the primary and each subsequent attempt. [Phase 39 guide](docs/PHASE_39.md).
 Open Model & routing with built-in Automatic enabled to see the primary estimate and the combined estimate if every listed backup runs. [Phase 38 guide](docs/PHASE_38.md).

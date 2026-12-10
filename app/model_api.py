@@ -4,6 +4,7 @@ import asyncio
 import csv
 import io
 import time
+from collections import Counter
 from contextlib import aclosing
 from datetime import date
 from decimal import Decimal
@@ -237,6 +238,7 @@ async def save_settings(body: Preferences, request: Request):
 
 
 AttemptType = Literal["primary", "backup", "coordination", "test"]
+AttemptStatus = Literal["complete", "failed", "skipped", "cancelled", "interrupted", "running"]
 CHAT_SOURCE = "source IN ('chat','saved_chat','stateless_chat')"
 ATTEMPT_FILTERS = {
     "primary": CHAT_SOURCE + " AND coalesce(attempt_number,1)=1",
@@ -246,7 +248,7 @@ ATTEMPT_FILTERS = {
 }
 
 
-def usage_rows(request, start, end, model_id, attempt_type=None):
+def usage_rows(request, start, end, model_id, attempt_type=None, status=None):
     if start and end and start > end:
         raise HTTPException(422, "Start date must not be after end date")
     clauses, params = [], []
@@ -254,6 +256,7 @@ def usage_rows(request, start, end, model_id, attempt_type=None):
         (start, "substr(started_at,1,10)>=?"),
         (end, "substr(started_at,1,10)<=?"),
         (model_id, "model_id=?"),
+        (status, "status=?"),
     ]:
         if value is not None:
             clauses.append(clause)
@@ -300,8 +303,9 @@ async def get_usage(
     end: date | None = None,
     model_id: str | None = None,
     attempt_type: AttemptType | None = None,
+    status: AttemptStatus | None = None,
 ):
-    rows = usage_rows(request, start, end, model_id, attempt_type)
+    rows = usage_rows(request, start, end, model_id, attempt_type, status)
     groups = {}
     for row in rows:
         key = (row["model_id"], row["label"], row["provider"], row["model"])
@@ -337,7 +341,9 @@ async def get_usage(
         group["reported_tokens"] += row["total_tokens"] or 0
         group["unknown_usage"] += row["status"] != "skipped" and row["total_tokens"] is None
         group["duration_ms"] += row["duration_ms"] or 0
+    errors = Counter(r["error_code"] for r in rows if r["error_code"])
     return {
+        "error_counts": [{"code": code, "count": n} for code, n in errors.most_common()],
         "estimated_cost_usd": str(total_cost(rows)),
         "unknown_cost_requests": sum(
             r["status"] != "skipped" and r["estimated_cost_usd"] is None for r in rows
@@ -361,8 +367,9 @@ async def export_usage(
     end: date | None = None,
     model_id: str | None = Query(default=None),
     attempt_type: AttemptType | None = None,
+    status: AttemptStatus | None = None,
 ):
-    rows = usage_rows(request, start, end, model_id, attempt_type)
+    rows = usage_rows(request, start, end, model_id, attempt_type, status)
     fields = [
         "started_at",
         "label",

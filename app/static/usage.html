@@ -8,7 +8,7 @@
     <link rel="stylesheet" href="/static/styles.css" />
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/common.js"></script>
-    <script defer src="/static/usage.js?v=40"></script>
+    <script defer src="/static/usage.js?v=41"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=10" />
     <link rel="stylesheet" href="/static/themes.css?v=11" />
     <script defer src="/static/ui.js"></script>
@@ -54,6 +54,11 @@
             <option value="">All attempts</option><option value="primary">Primary chat attempts</option>
             <option value="backup">Backup attempts</option><option value="coordination">Coordinated steps</option>
             <option value="test">Connection tests</option>
+          </select></label><label>Outcome<select id="filter-status">
+            <option value="">All outcomes</option><option value="complete">Completed</option>
+            <option value="failed">Failed</option><option value="skipped">Skipped locally</option>
+            <option value="cancelled">Cancelled</option><option value="interrupted">Interrupted</option>
+            <option value="running">Running</option>
           </select></label><button class="primary" type="submit">Apply filters</button
           ><a id="export" class="quiet" href="/api/v1/usage/export"
             >Export CSV</a
@@ -70,6 +75,9 @@
         <section class="panel"><h2>Shared usage groups</h2><p>All-time totals, independent of filters. Groups share cooldowns, not guaranteed remaining quotas.</p><div id="usage-groups"></div></section>
         <section class="panel"><h2>Answer quality ratings</h2><p>All-time ratings you gave completed answers, grouped by workflow. Averages are subjective and are not model benchmarks.</p><div id="quality" class="stats-grid"></div></section>
         <div id="summary" class="stats-grid"></div>
+        <section class="panel"><h2>Recorded error codes</h2>
+          <div id="error-counts"></div>
+        </section>
         <section class="panel">
           <h2>By model</h2>
           <div class="table-wrap">
