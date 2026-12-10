@@ -261,13 +261,21 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
     backups = [m for m in eligible[1:] if configs[m["model_id"]].get("allow_fallback", True)][
         :limit
     ]
-    config = configs[first["model_id"]]
-    estimate = estimated_charge(
-        first["required_chars"] + 64,
-        config["max_output_tokens"],
-        config.get("input_price_per_million"),
-        config.get("output_price_per_million"),
-    )
+    output_limit = configs[first["model_id"]]["max_output_tokens"]
+    estimates = []
+    for candidate in [first, *backups]:
+        config = configs[candidate["model_id"]]
+        # Backups inherit the primary prompt and can reduce its output allowance.
+        estimates.append(
+            estimated_charge(
+                first["required_chars"] + 64,
+                min(output_limit, config["max_output_tokens"]),
+                config.get("input_price_per_million"),
+                config.get("output_price_per_million"),
+            )
+        )
+    estimate = estimates[0]
+    chain_estimate = sum(estimates) if None not in estimates else None
     reason = f"Selected {first['name']} for {task or 'general use'}."
     if priority == "fastest_observed":
         reason += " " + timing_evidence(first)
@@ -289,6 +297,7 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
         "estimated_cost_usd": str(estimate) if estimate is not None else None,
         "fallback_ids": [m["model_id"] for m in backups],
         "fallback_names": [m["name"] for m in backups],
+        "all_attempts_estimated_usd": str(chain_estimate) if chain_estimate is not None else None,
         "reason": reason,
     }
 

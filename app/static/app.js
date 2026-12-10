@@ -80,7 +80,19 @@ async function refreshProfilePreview() {
     profileReady = true;
     autoSummary = plan.primary_name;
     profileBudgetModels = [plan.primary_model_id, plan.collaborator_model_id].filter(Boolean);
-    $("profile-preview").textContent = `${plan.primary_name}${plan.collaborator_name ? ` + ${plan.collaborator_name}` : ""} · ${plan.calls} call${plan.calls === 1 ? "" : "s"} · ${plan.estimated_cost_usd == null ? "cost unknown" : `$${Number(plan.estimated_cost_usd).toFixed(6)} estimated`}${plan.max_estimated_cost_usd == null ? "" : ` · $${plan.max_estimated_cost_usd} limit`}. ${plan.reason || ""} ${plan.fallback_names?.length ? "Fallback order: " + plan.fallback_names.join(" → ") + ". Additional attempts can use credits." : ""}`;
+    const parts = [
+      [plan.primary_name, plan.collaborator_name].filter(Boolean).join(" + "),
+      `${plan.calls} planned call${plan.calls === 1 ? "" : "s"}`,
+      plan.estimated_cost_usd == null ? "cost unknown" : `$${Number(plan.estimated_cost_usd).toFixed(6)} estimated`,
+    ];
+    if (plan.max_estimated_cost_usd != null) parts.push(`$${plan.max_estimated_cost_usd} limit`);
+    let preview = parts.join(" · ") + ". " + (plan.reason || "");
+    if (plan.fallback_names?.length) {
+      const total = plan.all_attempts_estimated_usd;
+      const amount = total == null ? "cost unknown" : `$${Number(total).toFixed(6)} estimated`;
+      preview += ` Fallback order: ${plan.fallback_names.join(" → ")}. If all ${plan.fallback_names.length + 1} attempts run: ${amount}.`;
+    }
+    $("profile-preview").textContent = preview.trim();
   } catch (error) {
     if (version !== profilePreviewVersion) return;
     autoSummary = "Route unavailable · expand for details";

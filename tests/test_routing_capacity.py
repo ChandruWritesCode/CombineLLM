@@ -163,3 +163,20 @@ def test_workspace_priority_applies_to_builtin_single_fallback_and_review(client
     answer = wait_for_answer(client, cid)
     assert answer["model_id"] == cheap and answer["selection_reason"] == plan["reason"]
     assert client.put("/api/v1/settings", json={"automatic_priority": "invalid"}).status_code == 422
+
+
+def test_fallback_chain_estimate_respects_caps_and_unknown_prices(client):
+    add(client, "Primary", rate="1", max_output_tokens=200)
+    add(client, "Backup", rate="2", max_output_tokens=1000)
+    add(client, "Unpriced", rate=None)
+    url = "/api/v1/routing/automatic/preview"
+    body = {"content": "Hi"}
+    assert client.post(url, json=body).json()["all_attempts_estimated_usd"] is None
+    client.put("/api/v1/settings", json={"automatic_fallback_limit": 1}).raise_for_status()
+    plan = client.post(url, json=body).json()
+    assert plan["fallback_names"] == ["Backup"]
+    assert Decimal(plan["estimated_cost_usd"]) == Decimal("0.000266")
+    assert Decimal(plan["all_attempts_estimated_usd"]) == Decimal("0.000798")
+    single = client.post(url, json={**body, "single_only": True}).json()
+    assert single["estimated_cost_usd"] == single["all_attempts_estimated_usd"]
+    assert client.get("/api/v1/usage").json()["requests"] == 0

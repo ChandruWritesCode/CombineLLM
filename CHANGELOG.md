@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 38 — fallback cost preview
+
+Open Model & routing with built-in Automatic enabled to see the primary estimate and the combined estimate if every listed backup runs.
+
 ## Phase 37 — automatic fallback limits
 
 Set Maximum backups per Automatic reply under Settings → Workspace defaults. Zero sends to the primary model only. One to three allow that many additional eligible connections after retryable failures before any answer text appears.
