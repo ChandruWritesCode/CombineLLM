@@ -256,3 +256,58 @@ def test_least_used_respects_shared_quota_window_and_cooldowns(client):
     assert plan["primary_model_id"] == sibling
     assert "2 across its quota group" in plan["reason"]
     assert plan["fallback_ids"] == [busy]
+
+
+@pytest.mark.parametrize("review", [False, True])
+def test_compare_priorities_reuses_observations_and_matches_preview(client, monkeypatch, review):
+    from app import recommendations
+
+    cheap = add(client, "Cheap", rate="0")
+    specialist = add(client, "Specialist", rate="5", task_tags=["code"])
+    add(client, "Remote", kind="openai", base_url="", api_key="mock-key")
+    prefs = {"automatic_priority": "lowest_cost", "automatic_multi_model": review}
+    client.put("/api/v1/settings", json=prefs).raise_for_status()
+    before = client.get("/api/v1/settings").json()
+    seen = []
+    original = recommendations._observations
+
+    def observed(store, mid):
+        seen.append(mid)
+        return original(store, mid)
+
+    monkeypatch.setattr(recommendations, "_observations", observed)
+    turn = {"content": "Review this Python code", "local_only": True}
+    url = "/api/v1/routing/automatic/"
+    result = client.post(url + "compare", json=turn)
+    assert result.status_code == 200, result.text
+    assert len(seen) == len(set(seen)) == 3
+    assert "Remote" not in result.text and "mock-key" not in result.text
+    data = result.json()
+    assert data["default_priority"] == "lowest_cost"
+    plans = {p["priority"]: p for p in data["plans"]}
+    assert len(plans) == 5
+    assert plans["lowest_cost"] == client.post(url + "preview", json=turn).json()
+    assert plans["lowest_cost"]["primary_model_id"] == cheap
+    assert plans["balanced"]["primary_model_id"] == specialist
+    if review:
+        assert plans["balanced"]["collaborator_model_id"] == cheap
+        assert all(p["calls"] == 3 and not p["fallback_ids"] for p in plans.values())
+    else:
+        assert plans["balanced"]["fallback_ids"] == [cheap]
+        assert plans["lowest_cost"]["estimated_cost_usd"] != plans["balanced"]["estimated_cost_usd"]
+    assert client.get("/api/v1/settings").json() == before
+    assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_comparison_handles_missing_prices_and_excluded_routes(client):
+    add(client, "Unpriced", rate=None, context_limit_chars=1000)
+    url = "/api/v1/routing/automatic/compare"
+    assert all(p["estimated_cost_usd"] is None for p in client.post(url, json={}).json()["plans"])
+    assert client.post(url, json={"content": "a" * 1001}).status_code == 422
+    assert client.post(url, json={"local_only": "false"}).status_code == 422
+    for action in ("compare", "preview"):
+        missing = client.post(
+            f"/api/v1/routing/automatic/{action}", json={"conversation_id": "missing"}
+        )
+        assert missing.status_code == 404
+    assert client.get("/api/v1/usage").json()["requests"] == 0

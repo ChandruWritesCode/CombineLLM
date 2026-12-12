@@ -332,6 +332,10 @@ class Store:
 
     def context_chars(self, conversation_id, content):
         with self.connect() as db:
+            if not db.execute(
+                "SELECT 1 FROM conversations WHERE id=?", (conversation_id,)
+            ).fetchone():
+                raise HTTPException(404, "Conversation not found")
             rows = db.execute(
                 "SELECT role,content,status FROM messages WHERE conversation_id=? ORDER BY seq",
                 (conversation_id,),

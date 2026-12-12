@@ -10,10 +10,10 @@
     <link rel="stylesheet" href="/static/settings.css" />
     <script defer src="/static/vendor/markdown-it.umd.min.js?v=15.0.3"></script>
     <script defer src="/static/markdown.js?v=21"></script>
-    <script defer src="/static/app.js?v=53"></script>
+    <script defer src="/static/app.js?v=54"></script>
     <link rel="stylesheet" href="/static/refresh.css?v=20" />
     <link rel="stylesheet" href="/static/themes.css?v=12" />
-    <link rel="stylesheet" href="/static/chat.css?v=32" />
+    <link rel="stylesheet" href="/static/chat.css?v=54" />
     <script defer src="/static/ui.js"></script>
   </head>
   <body>
@@ -79,6 +79,7 @@
         <label for="task-hint">Task focus for automatic choice</label><select id="task-hint"><option value="">No preference</option><option value="general">General</option><option value="code">Code</option><option value="writing">Writing</option><option value="analysis">Analysis</option></select>
         <label for="routing-profile">Routing profile</label><select id="routing-profile"><option value="">Automatic · built-in routing</option></select>
         <small id="profile-preview" role="status">Choose automatic selection to preview a routing profile.</small>
+        <button id="compare-priorities" type="button" class="quiet" hidden>Compare routing priorities</button>
         <button id="manual-override" type="button" class="quiet" hidden>Choose a model for this message</button>
         <small id="auto-description">Uses local comparison at send time, then makes one provider request. You can review the current suggestion below.</small>
         <label><input id="use-fallback" type="checkbox" /> Enable configured fallback for this chat session</label>
@@ -165,6 +166,14 @@
         </p>
       </div>
     </main>
+    <dialog id="route-comparison" aria-labelledby="route-title">
+      <form method="dialog" class="route-heading">
+        <h2 id="route-title">Compare routing priorities</h2>
+        <button class="quiet" autofocus>Close</button>
+      </form>
+      <p>Estimates use your draft, chat context and entered prices. No provider receives the draft during comparison. Routes are checked again when you send.</p>
+      <div id="route-results" role="status"></div>
+    </dialog>
     <dialog id="action-dialog" aria-labelledby="dialog-title">
       <form id="action-form">
         <h2 id="dialog-title">Rename conversation</h2>

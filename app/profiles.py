@@ -2,14 +2,14 @@
 
 import re
 from decimal import Decimal
-from typing import Literal
+from typing import Literal, get_args
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from pydantic import BaseModel, Field, StrictBool
 
-from app.connections import RoutingProfile
+from app.connections import RoutingPriority, RoutingProfile
 from app.limits import current_limits
-from app.recommendations import MIN_TIMED_COMPLETIONS, compare_models
+from app.recommendations import MIN_TIMED_COMPLETIONS, compare_models, rank_models
 from app.spending import current_spending, estimated_charge
 
 router = APIRouter(prefix="/api/v1", tags=["routing"])
@@ -130,8 +130,14 @@ def load_evidence(model):
 def prepare_profile(app, name, conversation_id, content, task_hint=None, local_only=False):
     registry = app.state.connections
     profile = name if isinstance(name, RoutingProfile) else find_profile(registry, name)
+    return _profile_plans(
+        app, profile, [profile.priority], conversation_id, content, task_hint, local_only
+    )[0]
+
+
+def _profile_plans(app, profile, priorities, conversation_id, content, task_hint, local_only):
+    registry = app.state.connections
     if conversation_id:
-        registry.store.get(conversation_id)
         input_chars = registry.store.context_chars(conversation_id, content)
     else:
         input_chars = len(content)
@@ -154,13 +160,29 @@ def prepare_profile(app, name, conversation_id, content, task_hint=None, local_o
         raise HTTPException(422, unavailable_reason(comparison))
     if profile.mode != "single" and len(eligible) < 2:
         raise HTTPException(422, "A coordinated profile needs two eligible model connections")
+    configs = {c["id"]: c for c in registry.list()}
+    spending = current_spending(registry)
+    prompt = registry.preferences().system_prompt
+    return [
+        _profile_result(
+            profile.model_copy(update={"priority": priority}),
+            eligible
+            if priority == profile.priority
+            else rank_models(eligible, priority, task_hint),
+            configs,
+            spending,
+            prompt,
+            input_chars,
+            task_hint,
+        )
+        for priority in priorities
+    ]
+
+
+def _profile_result(profile, eligible, configs, spending, prompt, input_chars, task_hint):
+    calls = len(STAGES[profile.mode])
     primary, collaborator, estimate = _choose_plan(
-        profile,
-        eligible,
-        {c["id"]: c for c in registry.list()},
-        current_spending(registry),
-        registry.preferences().system_prompt,
-        input_chars,
+        profile, eligible, configs, spending, prompt, input_chars
     )
     cap = profile.max_estimated_cost_usd
     reason = f"Profile {profile.name} selected {calls} calls for {task_hint or 'general use'}."
@@ -210,18 +232,33 @@ async def preview(
     )
 
 
-class AutomaticPreview(BaseModel):
+class ComparisonRequest(BaseModel, extra="forbid"):
     content: str = Field(default="", max_length=50000)
     conversation_id: str | None = None
     local_only: StrictBool = False
+
+
+class AutomaticPreview(ComparisonRequest):
     single_only: StrictBool = False
     task_hint: Literal["general", "code", "writing", "analysis"] | None = None
 
 
 def automatic_plan(app, conversation_id, content, local_only, *, single_only=False, task_hint=None):
+    return _automatic_plans(
+        app, conversation_id, content, local_only, single_only=single_only, task_hint=task_hint
+    )[0]
+
+
+def _automatic_plans(
+    app, conversation_id, content, local_only, *, single_only=False, task_hint=None, compare=False
+):
+    """Re-rank the same observations for every priority without repeating database reads."""
     registry = app.state.connections
     prefs = registry.preferences()
     priority = "balanced" if single_only else prefs.automatic_priority
+    priorities = [priority]
+    if compare:
+        priorities.extend(p for p in get_args(RoutingPriority) if p != priority)
     task = None
     for hint, words in (
         ("code", r"code|debug|function|python|javascript|sql"),
@@ -240,9 +277,10 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
     )
     if wants_review:
         try:
-            plan = prepare_profile(
+            plans = _profile_plans(
                 app,
                 RoutingProfile(name="Automatic", mode="review", max_calls=3, priority=priority),
+                priorities,
                 conversation_id,
                 content,
                 task,
@@ -252,12 +290,15 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
             if exc.status_code != 422:
                 raise
         else:
-            return {
-                **plan,
-                "fallback_ids": [],
-                "reason": "The first model drafts and revises. The second reviews. "
-                + plan["reason"],
-            }
+            return [
+                {
+                    **plan,
+                    "fallback_ids": [],
+                    "reason": "The first model drafts and revises. The second reviews. "
+                    + plan["reason"],
+                }
+                for plan in plans
+            ]
 
     chars = (
         registry.store.context_chars(conversation_id, content) if conversation_id else len(content)
@@ -266,9 +307,18 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
     eligible = [m for m in comparison["models"] if m["eligible"]]
     if not eligible:
         raise HTTPException(422, unavailable_reason(comparison))
-    first = eligible[0]
     configs = {c["id"]: c for c in registry.list()}
     limit = 0 if single_only else prefs.automatic_fallback_limit
+    return [
+        _single_plan(
+            eligible if p == priority else rank_models(eligible, p, task), configs, limit, p, task
+        )
+        for p in priorities
+    ]
+
+
+def _single_plan(eligible, configs, limit, priority, task):
+    first = eligible[0]
     backups = [m for m in eligible[1:] if configs[m["model_id"]].get("allow_fallback", True)][
         :limit
     ]
@@ -325,3 +375,11 @@ async def preview_automatic(body: AutomaticPreview, request: Request):
         single_only=body.single_only,
         task_hint=body.task_hint,
     )
+
+
+@router.post("/routing/automatic/compare")
+async def compare_priorities(body: ComparisonRequest, request: Request):
+    plans = _automatic_plans(
+        request.app, body.conversation_id, body.content, body.local_only, compare=True
+    )
+    return {"default_priority": plans[0]["priority"], "plans": plans}

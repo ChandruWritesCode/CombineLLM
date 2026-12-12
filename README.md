@@ -1,7 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 53 — least-used routing.**
+**Current release: Phase 54 — compare automatic routes before sending.**
+
+In chat, expand **Model & routing**, enable built-in Automatic and choose **Compare routing priorities**. See which models, review calls, backup order and estimated costs each priority would use for your draft. [Phase 54 guide](docs/PHASE_54.md).
 
 Choose **Least used** in Settings for Automatic or a saved routing profile. CombineLLM favors quieter quota groups and shows recent attempt counts in the chat preview. [Phase 53 guide](docs/PHASE_53.md).
 

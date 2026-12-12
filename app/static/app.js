@@ -54,6 +54,62 @@ function updateJumpButton() {
 function singleCallOnly() {
   return $("routing-profile").selectedOptions[0]?.dataset.single === "true";
 }
+const priorityLabels = {
+  balanced: "Balanced",
+  lowest_cost: "Lowest entered price",
+  reliable: "Recent completion rate",
+  fastest_observed: "Fastest observed completion",
+  least_used: "Least used",
+};
+function routePrice(amount) {
+  return amount == null ? "Cost unknown" : `$${Number(amount).toFixed(6)} estimated`;
+}
+function routeCard(plan, defaultPriority) {
+  const card = document.createElement("section");
+  const title = document.createElement("strong");
+  title.textContent = priorityLabels[plan.priority];
+  if (plan.priority === defaultPriority) {
+    card.className = "route-default";
+    title.textContent += " · Workspace default";
+  }
+  const cost = document.createElement("span");
+  cost.textContent = routePrice(plan.estimated_cost_usd);
+  const route = document.createElement("div");
+  const models = [plan.primary_name, plan.collaborator_name].filter(Boolean);
+  route.textContent = models.join(" + ") + (plan.calls === 1 ? " · 1 call" : ` · ${plan.calls} calls`);
+  const detail = document.createElement("small");
+  detail.textContent = plan.reason;
+  card.append(title, cost, route, detail);
+  if (plan.fallback_names?.length) {
+    const backups = document.createElement("small");
+    backups.textContent = `Backups: ${plan.fallback_names.join(" → ")} · All attempts: ${routePrice(plan.all_attempts_estimated_usd)}`;
+    card.append(backups);
+  }
+  return card;
+}
+let comparisonVersion = 0;
+$("compare-priorities").onclick = async () => {
+  const version = ++comparisonVersion;
+  const dialog = $("route-comparison");
+  const results = $("route-results");
+  results.textContent = "Checking eligible routes…";
+  dialog.showModal();
+  dialog.scrollTop = 0;
+  try {
+    const data = await api("/routing/automatic/compare", {
+      method: "POST",
+      body: JSON.stringify({
+        content: $("prompt").value.trim(),
+        conversation_id: selected,
+        local_only: $("local-only").checked,
+      }),
+    });
+    if (!dialog.open || version !== comparisonVersion) return;
+    results.replaceChildren(...data.plans.map(plan => routeCard(plan, data.default_priority)));
+  } catch (error) {
+    if (dialog.open && version === comparisonVersion) results.textContent = error.message;
+  }
+};
 async function refreshProfilePreview() {
   const version = ++profilePreviewVersion;
   const name = $("routing-profile").value;
@@ -74,7 +130,7 @@ async function refreshProfilePreview() {
   if ($("task-hint").value) params.set("task_hint", $("task-hint").value);
   try {
     const plan = name ? await api(`/routing/preview?${params}`) : await api("/routing/automatic/preview", {
-      method: "POST", body: JSON.stringify({content: $("prompt").value, conversation_id: selected, local_only: $("local-only").checked, single_only: singleCallOnly(), task_hint: $("task-hint").value || null})
+      method: "POST", body: JSON.stringify({content: $("prompt").value.trim(), conversation_id: selected, local_only: $("local-only").checked, single_only: singleCallOnly(), task_hint: $("task-hint").value || null})
     });
     if (version !== profilePreviewVersion) return;
     profileReady = true;
@@ -205,6 +261,8 @@ function controls() {
   $("task-hint").disabled = sending || !!activeMessage || !automatic || (!singleCallOnly() && !$("routing-profile").value);
   $("routing-profile").disabled = sending || !!activeMessage || !automatic;
   $("auto-description").textContent = automatic ? "The route is checked again when you send." : "Select a model or enable Automatic.";
+  $("compare-priorities").hidden = !automatic || !!$("routing-profile").value || singleCallOnly();
+  $("compare-priorities").disabled = sending || !!activeMessage;
   $("manual-override").hidden = !automatic;
   $("manual-override").disabled = sending || !!activeMessage;
   $("local-only").disabled = sending || !!activeMessage;

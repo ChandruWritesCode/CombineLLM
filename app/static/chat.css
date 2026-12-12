@@ -127,3 +127,26 @@ main { position: relative; }
 #conversations .chat-excerpt { display: block; white-space: normal; overflow-wrap: anywhere; font-weight: normal; opacity: .85; margin-top: .25rem; }
 
 .message.search-destination:focus { outline: 2px solid var(--chat-accent); outline-offset: -2px; scroll-margin-block-start: 6px; }
+
+/* Keep the comparison out of the message area until requested. */
+#compare-priorities { justify-self: start; }
+#route-comparison { max-width: min(740px, calc(100vw - 24px)); padding: clamp(14px, 3vw, 26px); }
+.route-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.route-heading h2 { margin: 0; color: var(--chat-text); }
+#route-comparison p, #route-results small { color: var(--chat-muted); line-height: 1.5; }
+#route-results { display: grid; gap: .7rem; overflow-wrap: anywhere; }
+#route-results section {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .3rem .8rem;
+  padding: .9rem 1rem; border: 1px solid var(--chat-border); border-radius: 14px;
+}
+#route-results .route-default {
+  border-color: var(--chat-accent);
+  background: color-mix(in srgb, var(--chat-accent) 9%, transparent);
+}
+#route-results strong { color: var(--chat-accent); }
+#route-results span { font-variant-numeric: tabular-nums; font-size: .88rem; }
+#route-results div, #route-results small { grid-column: 1 / -1; }
+@media (max-width: 600px) {
+  #route-results section { grid-template-columns: minmax(0, 1fr); }
+  .route-heading h2 { font-size: 1.1rem; }
+}

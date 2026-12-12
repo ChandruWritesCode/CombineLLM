@@ -203,6 +203,25 @@ def compare_models(
             }
         )
 
+    items = rank_models(items, priority, task_hint)
+    suggestion = next((item["model_id"] for item in items if item["eligible"]), None)
+    return {
+        "suggested_model_id": suggestion,
+        "task_hint": task_hint,
+        "input_chars": input_chars,
+        "models": items,
+        "scope": (
+            "Read-only suggestion from configured prices, local request outcomes, "
+            "manual budgets, task labels, context hints, and cooldowns. "
+            "Provider quota signals are advisory observations from prior responses, "
+            "not live balances. "
+            "It does not know live availability or answer quality. "
+            "Selection is manual unless you explicitly enable automatic choice."
+        ),
+    }
+
+
+def rank_models(items, priority, task_hint):
     def ranking(item):
         observed = item["observed_requests"]
         completion_rate = item["completed"] / observed if observed else 0
@@ -240,22 +259,7 @@ def compare_models(
             item["name"].casefold(),
         )
 
-    items.sort(key=ranking)
-    suggestion = next((item["model_id"] for item in items if item["eligible"]), None)
-    return {
-        "suggested_model_id": suggestion,
-        "task_hint": task_hint,
-        "input_chars": input_chars,
-        "models": items,
-        "scope": (
-            "Read-only suggestion from configured prices, local request outcomes, "
-            "manual budgets, task labels, context hints, and cooldowns. "
-            "Provider quota signals are advisory observations from prior responses, "
-            "not live balances. "
-            "It does not know live availability or answer quality. "
-            "Selection is manual unless you explicitly enable automatic choice."
-        ),
-    }
+    return sorted(items, key=ranking)
 
 
 @router.get("/recommendations")

@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 54 — compare automatic routes before sending
+
+In chat, expand **Model & routing**, enable built-in Automatic and choose **Compare routing priorities**. See which models, review calls, backup order and estimated costs each priority would use for your draft.
+
 ## Phase 53 — least-used routing
 
 Choose **Least used** in Settings for Automatic or a saved routing profile. CombineLLM favors quieter quota groups and shows recent attempt counts in the chat preview.
