@@ -250,6 +250,9 @@ def test_full_edit_checks_the_revision_and_preserves_new_credentials(client):
         return client.get("/api/v1/models?with_revision=true").json()[0]["revision"]
 
     first = revision()
+    snapshot = client.get(path).json()
+    assert snapshot == {**model, "revision": first}
+    assert "old-test-key" not in str(snapshot)
     assert "revision" not in client.get("/api/v1/models").json()[0]
     client.put(
         path, params={"expected_revision": first}, json=config(api_key="new-test-key")

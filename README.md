@@ -1,8 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 50 — conflict-aware connection edits.**
+**Current release: Phase 51 — recover from connection edit conflicts.**
 
+When a connection changes during editing, Settings lists the changed configuration fields and keeps your unsaved form open. Choose Discard my edits and load saved settings to start again from the saved revision. [Phase 51 guide](docs/PHASE_51.md).
 Settings checks that a model connection still matches the version you opened before saving a full edit. If another tab changes it, the editor keeps your input and reports a conflict. [Phase 50 guide](docs/PHASE_50.md).
 Enable or disable a saved model directly from its card. The action updates only its enabled flag, even when the list was opened before a later edit to the connection. [Phase 49 guide](docs/PHASE_49.md).
 Choose View usage on a saved model connection to open its filtered report. From the By model table, Edit connection opens that connection in Settings. [Phase 48 guide](docs/PHASE_48.md).

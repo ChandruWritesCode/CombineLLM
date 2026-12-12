@@ -231,8 +231,8 @@ class Connections:
             raise HTTPException(404, "Model connection not found")
         return row
 
-    def get(self, model_id):
-        return self.public(self._row(model_id))
+    def get(self, model_id, with_revision=False):
+        return self.public(self._row(model_id), with_revision)
 
     def secret(self, model_id):
         return self._unlock(self._row(model_id)["credential"])

@@ -2,7 +2,8 @@
 let models = [],
   preferences = {},
   editing = null,
-  editingRevision = null,
+  originalModel = null,
+  conflictModel = null,
   pendingAction = null,
   editingProfile = null;
 const endpoints = {
@@ -23,7 +24,9 @@ function kindChanged() {
 }
 function edit(model = null) {
   editing = model?.id || null;
-  editingRevision = model?.revision || null;
+  originalModel = model;
+  conflictModel = null;
+  $("edit-conflict").hidden = true;
   $("model-form").reset();
   $("model-error").hidden = true;
   $("model-dialog-title").textContent = model
@@ -283,6 +286,22 @@ $("confirm-action").onclick = async () => {
     notice(e.message);
   }
 };
+async function reviewConflict(original) {
+  const latest = await api(`/models/${original.id}`);
+  if (originalModel !== original || !$("model-dialog").open) return;
+  const changes = Object.keys(latest).filter(key =>
+    !["id", "revision", "created_at"].includes(key) &&
+    JSON.stringify(original[key]) !== JSON.stringify(latest[key])
+  );
+  $("edit-differences").textContent = changes.length
+    ? "Changed since you opened this form: " + changes.map(key => key.replaceAll("_", " ")).join(", ") + "."
+    : "The saved revision changed. Credential values are private.";
+  conflictModel = latest;
+  $("edit-conflict").hidden = false;
+}
+$("use-saved-model").onclick = () => {
+  if (conflictModel) edit(conflictModel);
+};
 $("model-form").onsubmit = async (event) => {
   event.preventDefault();
   $("model-save").disabled = true;
@@ -314,8 +333,9 @@ $("model-form").onsubmit = async (event) => {
     include_usage: $("model-usage").checked,
     token_parameter: $("model-token-parameter").value,
   };
+  const original = originalModel;
   try {
-    await api(editing ? `/models/${editing}?expected_revision=${encodeURIComponent(editingRevision)}` : "/models", {
+    await api(editing ? `/models/${editing}?expected_revision=${encodeURIComponent(originalModel.revision)}` : "/models", {
       method: editing ? "PUT" : "POST",
       body: JSON.stringify(body),
     });
@@ -326,8 +346,17 @@ $("model-form").onsubmit = async (event) => {
       "Model saved. Configuration alone does not verify provider availability.",
     );
   } catch (e) {
+    if (originalModel !== original || !$("model-dialog").open) return;
     $("model-error").textContent = e.message;
     $("model-error").hidden = false;
+    if (e.status === 409 && original) {
+      conflictModel = null;
+      $("edit-conflict").hidden = true;
+      try { await reviewConflict(original); }
+      catch (error) {
+        if (originalModel === original) $("model-error").textContent = error.message;
+      }
+    }
   } finally {
     $("model-save").disabled = false;
   }

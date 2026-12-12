@@ -14,9 +14,11 @@ async function api(path, options = {}) {
     const detail = Array.isArray(data.detail)
       ? data.detail.map((e) => e.msg).join("; ")
       : data.detail;
-    throw new Error(
+    const error = new Error(
       data.error?.message || detail || `Request failed (${response.status})`,
     );
+    error.status = response.status;
+    throw error;
   }
   return response.status === 204 ? null : response.json();
 }

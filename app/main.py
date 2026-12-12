@@ -51,8 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
-        version="0.50.0",
-        description="Self-hosted LLM backend. Phase 50: conflict-aware connection edits.",
+        version="0.51.0",
+        description="Self-hosted LLM backend. Phase 51: recover from connection edit conflicts.",
         lifespan=lifespan,
     )
     application.state.settings = settings

@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 51 — recover from connection edit conflicts
+
+When a connection changes during editing, Settings lists the changed configuration fields and keeps your unsaved form open. Choose Discard my edits and load saved settings to start again from the saved revision.
+
 ## Phase 50 — conflict-aware connection edits
 
 Settings checks that a model connection still matches the version you opened before saving a full edit. If another tab changes it, the editor keeps your input and reports a conflict.

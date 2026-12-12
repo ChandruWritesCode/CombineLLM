@@ -194,6 +194,11 @@ async def add_related_model(model_id: str, body: RelatedModel, request: Request)
     return request.app.state.connections.add_related(model_id, body)
 
 
+@router.get("/models/{model_id}")
+async def get_model(model_id: str, request: Request):
+    return request.app.state.connections.get(model_id, with_revision=True)
+
+
 @router.patch("/models/{model_id}")
 async def set_model_status(model_id: str, body: ConnectionStatusUpdate, request: Request):
     return request.app.state.connections.set_enabled(model_id, body.enabled)
