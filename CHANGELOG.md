@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 55 — choose a routing priority for one message
+
+Select **Use for this message** in the routing comparison to try another priority without changing Settings. The choice appears in the collapsed routing bar and clears after an accepted send, a chat switch or a change of routing mode.
+
 ## Phase 54 — compare automatic routes before sending
 
 In chat, expand **Model & routing**, enable built-in Automatic and choose **Compare routing priorities**. See which models, review calls, backup order and estimated costs each priority would use for your draft.

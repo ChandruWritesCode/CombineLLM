@@ -239,23 +239,54 @@ class ComparisonRequest(BaseModel, extra="forbid"):
 
 
 class AutomaticPreview(ComparisonRequest):
+    automatic_priority: RoutingPriority | None = None
     single_only: StrictBool = False
     task_hint: Literal["general", "code", "writing", "analysis"] | None = None
 
 
-def automatic_plan(app, conversation_id, content, local_only, *, single_only=False, task_hint=None):
-    return _automatic_plans(
-        app, conversation_id, content, local_only, single_only=single_only, task_hint=task_hint
+def automatic_plan(
+    app,
+    conversation_id,
+    content,
+    local_only,
+    *,
+    single_only=False,
+    task_hint=None,
+    automatic_priority=None,
+):
+    if automatic_priority is not None:
+        if single_only or automatic_priority not in get_args(RoutingPriority):
+            raise HTTPException(422, "Choose a valid priority for built-in Automatic routing.")
+    plan = _automatic_plans(
+        app,
+        conversation_id,
+        content,
+        local_only,
+        single_only=single_only,
+        task_hint=task_hint,
+        override=automatic_priority,
     )[0]
+    if automatic_priority is not None:
+        label = automatic_priority.replace("_", " ")
+        plan["reason"] = f"One-message priority: {label}. " + plan["reason"]
+    return plan
 
 
 def _automatic_plans(
-    app, conversation_id, content, local_only, *, single_only=False, task_hint=None, compare=False
+    app,
+    conversation_id,
+    content,
+    local_only,
+    *,
+    single_only=False,
+    task_hint=None,
+    compare=False,
+    override=None,
 ):
     """Re-rank the same observations for every priority without repeating database reads."""
     registry = app.state.connections
     prefs = registry.preferences()
-    priority = "balanced" if single_only else prefs.automatic_priority
+    priority = "balanced" if single_only else (override or prefs.automatic_priority)
     priorities = [priority]
     if compare:
         priorities.extend(p for p in get_args(RoutingPriority) if p != priority)
@@ -373,6 +404,7 @@ async def preview_automatic(body: AutomaticPreview, request: Request):
         body.content,
         body.local_only,
         single_only=body.single_only,
+        automatic_priority=body.automatic_priority,
         task_hint=body.task_hint,
     )
 

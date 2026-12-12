@@ -311,3 +311,53 @@ def test_comparison_handles_missing_prices_and_excluded_routes(client):
         )
         assert missing.status_code == 404
     assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_one_turn_priority_rechecks_eligibility_without_saving_defaults(client, monkeypatch):
+    from app.policies import cool_down
+    from tests.test_auto_selection import FakeModel, wait_for_answer
+
+    monkeypatch.setattr("app.model_api.APIProvider", FakeModel)
+    cheap = add(client, "Cheap", rate="0")
+    specialist = add(client, "Specialist", rate="2", task_tags=["code"])
+    client.put("/api/v1/settings", json={"automatic_default": True}).raise_for_status()
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    path = f"/api/v1/conversations/{cid}/messages"
+    url = "/api/v1/routing/automatic/preview"
+    turn = {"content": "Debug Python code", "automatic_priority": "lowest_cost"}
+    plan = client.post(url, json=turn).json()
+    assert plan["primary_model_id"] == cheap
+    client.post(path, json={**turn, "automatic": True}).raise_for_status()
+    answer = wait_for_answer(client, cid)
+    assert answer["model_id"] == cheap and answer["selection_reason"] == plan["reason"]
+    assert "One-message priority" in answer["selection_reason"]
+    client.post(path, json={"content": turn["content"]}).raise_for_status()
+    assert wait_for_answer(client, cid)["model_id"] == specialist
+    cool_down(client.app.state.store, "model:" + cheap, 60)
+    client.post(path, json={**turn, "automatic": True}).raise_for_status()
+    assert wait_for_answer(client, cid)["model_id"] == specialist
+    assert client.get("/api/v1/settings").json()["automatic_priority"] == "balanced"
+
+
+def test_invalid_priority_combinations_rejected_before_generation(client):
+    mid = add(client, "Only")
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    path = f"/api/v1/conversations/{cid}/messages"
+    turn = {"content": "test", "automatic_priority": "least_used"}
+    for more in (
+        {},
+        {"model_id": mid},
+        {"auto_select": True},
+        {"automatic": True, "model_id": mid},
+        {"automatic": True, "automatic_priority": "unknown"},
+        {"automatic": True, "automatic_priority": []},
+    ):
+        assert client.post(path, json={**turn, **more}).status_code == 422
+    assert (
+        client.post(
+            "/api/v1/routing/automatic/preview", json={**turn, "single_only": True}
+        ).status_code
+        == 422
+    )
+    assert client.get(f"/api/v1/conversations/{cid}").json()["messages"] == []
+    assert client.get("/api/v1/usage").json()["requests"] == 0

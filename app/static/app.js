@@ -54,6 +54,7 @@ function updateJumpButton() {
 function singleCallOnly() {
   return $("routing-profile").selectedOptions[0]?.dataset.single === "true";
 }
+let turnPriority = null;
 const priorityLabels = {
   balanced: "Balanced",
   lowest_cost: "Lowest entered price",
@@ -85,6 +86,20 @@ function routeCard(plan, defaultPriority) {
     backups.textContent = `Backups: ${plan.fallback_names.join(" → ")} · All attempts: ${routePrice(plan.all_attempts_estimated_usd)}`;
     card.append(backups);
   }
+  const choose = document.createElement("button");
+  choose.type = "button";
+  choose.className = "quiet";
+  const isDefault = plan.priority === defaultPriority;
+  choose.textContent = isDefault ? "Use workspace default" : "Use for this message";
+  choose.setAttribute("aria-label", choose.textContent + " · " + priorityLabels[plan.priority]);
+  choose.disabled = isDefault ? !turnPriority : turnPriority === plan.priority;
+  choose.onclick = () => {
+    if (sending || activeMessage) return;
+    turnPriority = isDefault ? null : plan.priority;
+    $("route-comparison").close();
+    refreshProfilePreview();
+  };
+  card.append(choose);
   return card;
 }
 let comparisonVersion = 0;
@@ -113,6 +128,7 @@ $("compare-priorities").onclick = async () => {
 async function refreshProfilePreview() {
   const version = ++profilePreviewVersion;
   const name = $("routing-profile").value;
+  if (!$("auto-select").checked || name || singleCallOnly()) turnPriority = null;
   profileBudgetModels = [];
   if (!$("auto-select").checked) {
     profileReady = false;
@@ -130,7 +146,7 @@ async function refreshProfilePreview() {
   if ($("task-hint").value) params.set("task_hint", $("task-hint").value);
   try {
     const plan = name ? await api(`/routing/preview?${params}`) : await api("/routing/automatic/preview", {
-      method: "POST", body: JSON.stringify({content: $("prompt").value.trim(), conversation_id: selected, local_only: $("local-only").checked, single_only: singleCallOnly(), task_hint: $("task-hint").value || null})
+      method: "POST", body: JSON.stringify({content: $("prompt").value.trim(), conversation_id: selected, local_only: $("local-only").checked, single_only: singleCallOnly(), automatic_priority: turnPriority, task_hint: $("task-hint").value || null})
     });
     if (version !== profilePreviewVersion) return;
     profileReady = true;
@@ -240,6 +256,7 @@ async function loadRecommendations() {
     choose.disabled = !model.eligible || sending || !!activeMessage;
     choose.onclick = () => {
       if (sending || activeMessage) return;
+      turnPriority = null;
       $("auto-select").checked = false;
       $("coordination-mode").value = "";
       $("use-fallback").checked = false;
@@ -263,6 +280,8 @@ function controls() {
   $("auto-description").textContent = automatic ? "The route is checked again when you send." : "Select a model or enable Automatic.";
   $("compare-priorities").hidden = !automatic || !!$("routing-profile").value || singleCallOnly();
   $("compare-priorities").disabled = sending || !!activeMessage;
+  $("clear-priority").hidden = !turnPriority;
+  $("clear-priority").disabled = sending || !!activeMessage;
   $("manual-override").hidden = !automatic;
   $("manual-override").disabled = sending || !!activeMessage;
   $("local-only").disabled = sending || !!activeMessage;
@@ -280,7 +299,7 @@ function controls() {
     ? ($("coordination-mode").value === "review" ? "Draft + review" : "Split + synthesize")
     : $("use-fallback").checked ? "Ordered fallback enabled" : "Manual selection";
   const chosen = modelConnections.find(m => m.id === $("chat-model").value)?.name || "Choose a model";
-  $("routing-summary").textContent = automatic ? `Auto · ${autoSummary}` : `${chosen} · ${$("provider-state").textContent}`;
+  $("routing-summary").textContent = automatic ? `Auto · ${turnPriority ? priorityLabels[turnPriority] + " · " : ""}${autoSummary}` : `${chosen} · ${$("provider-state").textContent}`;
   $("fallback-description").textContent = fallbackIds.length
     ? `After the selected model: ${fallbackIds.map(id => modelConnections.find(m => m.id === id)?.name || "Unavailable model").join(" → ")}. Enabling this can send history to each provider and use credits. No fallback after partial text.`
     : "For manual selection, configure an optional fallback order in Settings.";
@@ -610,6 +629,7 @@ function attach(conversationId, messageId) {
   };
 }
 function resetRouting() {
+  turnPriority = null;
   $("auto-select").checked = !!workspacePreferences.automatic_default;
   $("routing-profile").value = "";
   if ($("auto-select").checked) {
@@ -730,6 +750,7 @@ $("composer").onsubmit = async (event) => {
     await api(`/conversations/${id}/messages`, {
       method: "POST",
       body: JSON.stringify({ content, model_id: $("auto-select").checked ? null : $("chat-model").value,
+        automatic_priority: turnPriority,
         automatic: $("auto-select").checked && !$("routing-profile").value && !singleCallOnly(),
         auto_select: $("auto-select").checked && (!!$("routing-profile").value || singleCallOnly()), task_hint: $("auto-select").checked ? $("task-hint").value || null : null,
         routing_profile: $("auto-select").checked ? $("routing-profile").value || null : null,
@@ -916,6 +937,11 @@ $("auto-select").onchange = () => {
   }
   refreshProfilePreview();
   controls();
+};
+$("clear-priority").onclick = () => {
+  turnPriority = null;
+  refreshProfilePreview();
+  $("compare-priorities").focus();
 };
 $("manual-override").onclick = () => {
   $("auto-select").checked = false;

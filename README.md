@@ -1,7 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 54 — compare automatic routes before sending.**
+**Current release: Phase 55 — choose a routing priority for one message.**
+
+Select **Use for this message** in the routing comparison to try another priority without changing Settings. The choice appears in the collapsed routing bar and clears after an accepted send, a chat switch or a change of routing mode. [Phase 55 guide](docs/PHASE_55.md).
 
 In chat, expand **Model & routing**, enable built-in Automatic and choose **Compare routing priorities**. See which models, review calls, backup order and estimated costs each priority would use for your draft. [Phase 54 guide](docs/PHASE_54.md).
 

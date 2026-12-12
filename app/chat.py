@@ -44,12 +44,20 @@ async def get_provider(request: Request) -> ChatProvider:
             and not manual
             and request.app.state.connections.preferences().automatic_default
         )
+        if body.get("automatic_priority") is not None and body.get("automatic") is not True:
+            raise HTTPException(422, "Set automatic to true to override the priority for one turn.")
     plan = None
     if automatic:
         content = body.get("content")
         if not isinstance(content, str) or len(content) > 50000:
             raise HTTPException(422, "Enter a message of up to 50,000 characters.")
-        plan = automatic_plan(request.app, conversation_id, content, body.get("local_only") is True)
+        plan = automatic_plan(
+            request.app,
+            conversation_id,
+            content,
+            body.get("local_only") is True,
+            automatic_priority=body.get("automatic_priority"),
+        )
         model_id = plan["primary_model_id"]
     elif auto_selected:
         content = body.get("content")

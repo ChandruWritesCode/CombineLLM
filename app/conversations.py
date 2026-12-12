@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from app.chat import get_provider, sse
+from app.connections import RoutingPriority
 from app.coordination import build_coordinated_provider
 from app.portability import ConversationArchive, plain_text
 from app.providers.base import ChatProvider, ProviderError
@@ -41,6 +42,7 @@ class Turn(BaseModel):
     local_only: StrictBool = False
     coordination: Coordination | None = None
     automatic: StrictBool | None = None
+    automatic_priority: RoutingPriority | None = None
     auto_select: StrictBool = False
     task_hint: Literal["general", "code", "writing", "analysis"] | None = None
     routing_profile: str | None = Field(default=None, min_length=1, max_length=40)
