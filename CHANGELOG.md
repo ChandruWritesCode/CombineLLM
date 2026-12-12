@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 52 — protect in-progress OpenRouter logins
+
+An OpenRouter login stops if its saved connection changes before sign-in finishes. A late callback can no longer overwrite a newer key or report success for a deleted connection.
+
 ## Phase 51 — recover from connection edit conflicts
 
 When a connection changes during editing, Settings lists the changed configuration fields and keeps your unsaved form open. Choose Discard my edits and load saved settings to start again from the saved revision.

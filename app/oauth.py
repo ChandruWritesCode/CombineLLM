@@ -16,7 +16,7 @@ COOKIE = "combinellm_oauth"
 
 @router.post("/{model_id}/start")
 async def start(model_id: str, request: Request):
-    config = request.app.state.connections.get(model_id)
+    config = request.app.state.connections.get(model_id, with_revision=True)
     if config["kind"] != "openrouter":
         raise HTTPException(422, "Browser login is available for OpenRouter connections")
     pending = request.app.state.oauth_pending
@@ -30,6 +30,7 @@ async def start(model_id: str, request: Request):
         "verifier": verifier,
         "binding": binding,
         "model_id": model_id,
+        "revision": config["revision"],
         "expires": time.monotonic() + 600,
     }
     challenge = (
@@ -73,8 +74,9 @@ async def callback(request: Request, state: str = "", code: str = "", error: str
     try:
         if error or not code or len(code) > 4096:
             raise ValueError("Login was not completed")
-        config = request.app.state.connections.get(flow["model_id"])
-        if config["kind"] != "openrouter":
+        registry = request.app.state.connections
+        config = registry.get(flow["model_id"], with_revision=True)
+        if config["revision"] != flow["revision"]:
             raise ValueError("Connection changed during login")
         async with httpx.AsyncClient(timeout=30, follow_redirects=False) as client:
             response = await client.post(
@@ -89,8 +91,15 @@ async def callback(request: Request, state: str = "", code: str = "", error: str
             key = response.json()["key"]
         if not isinstance(key, str) or not key or len(key) > 8192:
             raise ValueError("Missing key")
-        encrypted = request.app.state.connections.cipher.encrypt(key.encode()).decode()
-        with request.app.state.store.connect() as db:
+        encrypted = registry.cipher.encrypt(key.encode()).decode()
+        with registry.store.connect() as db:
+            # Another tab may have saved changes while the exchange was in flight.
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT * FROM model_connections WHERE id=?", (flow["model_id"],)
+            ).fetchone()
+            if row is None or registry.revision(row) != flow["revision"]:
+                raise ValueError("Connection changed during login")
             db.execute(
                 "UPDATE model_connections SET credential=?,auth_method='openrouter_login' "
                 "WHERE id=?",

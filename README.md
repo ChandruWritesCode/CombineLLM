@@ -1,7 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 51 — recover from connection edit conflicts.**
+**Current release: Phase 52 — protect in-progress OpenRouter logins.**
+
+An OpenRouter login stops if its saved connection changes before sign-in finishes. A late callback can no longer overwrite a newer key or report success for a deleted connection. [Phase 52 guide](docs/PHASE_52.md).
 
 When a connection changes during editing, Settings lists the changed configuration fields and keeps your unsaved form open. Choose Discard my edits and load saved settings to start again from the saved revision. [Phase 51 guide](docs/PHASE_51.md).
 Settings checks that a model connection still matches the version you opened before saving a full edit. If another tab changes it, the editor keeps your input and reports a conflict. [Phase 50 guide](docs/PHASE_50.md).

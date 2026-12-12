@@ -268,3 +268,36 @@ def test_full_edit_checks_the_revision_and_preserves_new_credentials(client):
     assert client.put(path, params={"expected_revision": latest}, json=config()).status_code == 409
     client.delete(path).raise_for_status()
     assert client.put(path, params={"expected_revision": latest}, json=config()).status_code == 404
+
+
+@pytest.mark.parametrize("when", ["before", "during", "deleted"])
+def test_login_does_not_overwrite_newer_connection(client, monkeypatch, when):
+    registry = client.app.state.connections
+    mid = client.post("/api/v1/models", json=config(kind="openrouter")).json()["id"]
+    client.post(f"/api/v1/oauth/openrouter/{mid}/start").raise_for_status()
+    (state,) = client.app.state.oauth_pending
+    original = httpx.AsyncClient
+    newer = Connection(**config(kind="openrouter", api_key="newer-key"))
+    if when == "before":
+        registry.save(newer, mid)
+
+    def exchange(request):
+        assert when != "before"
+        if when == "deleted":
+            registry.delete(mid)
+        else:
+            registry.save(newer, mid)
+        return httpx.Response(200, json={"key": "stale-key"})
+
+    monkeypatch.setattr(
+        "app.oauth.httpx.AsyncClient",
+        lambda **kw: original(transport=httpx.MockTransport(exchange), **kw),
+    )
+    path = f"/api/v1/oauth/openrouter/callback?state={state}&code=test"
+    response = client.get(path, follow_redirects=False)
+    assert response.headers["location"] == "/settings?login=failed"
+    assert client.get(path, follow_redirects=False).status_code == 400
+    if when == "deleted":
+        assert client.get(f"/api/v1/models/{mid}").status_code == 404
+    else:
+        assert registry.secret(mid) == "newer-key"
