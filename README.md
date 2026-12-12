@@ -1,7 +1,9 @@
 # CombineLLM
 
 A local, self-hosted chat workspace that will bring multiple LLM providers together.
-**Current release: Phase 52 — protect in-progress OpenRouter logins.**
+**Current release: Phase 53 — least-used routing.**
+
+Choose **Least used** in Settings for Automatic or a saved routing profile. CombineLLM favors quieter quota groups and shows recent attempt counts in the chat preview. [Phase 53 guide](docs/PHASE_53.md).
 
 An OpenRouter login stops if its saved connection changes before sign-in finishes. A late callback can no longer overwrite a newer key or report success for a deleted connection. [Phase 52 guide](docs/PHASE_52.md).
 

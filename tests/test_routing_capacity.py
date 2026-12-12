@@ -180,3 +180,79 @@ def test_fallback_chain_estimate_respects_caps_and_unknown_prices(client):
     single = client.post(url, json={**body, "single_only": True}).json()
     assert single["estimated_cost_usd"] == single["all_attempts_estimated_usd"]
     assert client.get("/api/v1/usage").json()["requests"] == 0
+
+
+def test_least_used_rotates_saved_turns_and_keeps_single_choice_balanced(client, monkeypatch):
+    from tests.test_auto_selection import FakeModel, wait_for_answer
+
+    monkeypatch.setattr("app.model_api.APIProvider", FakeModel)
+    cheap = add(client, "Cheap", rate="0")
+    quiet = add(client, "Quiet", rate="1")
+    client.put(
+        "/api/v1/settings",
+        json={
+            "automatic_default": True,
+            "automatic_priority": "least_used",
+            "routing_profiles": [{"name": "test", "priority": "least_used"}],
+        },
+    ).raise_for_status()
+    cid = client.post("/api/v1/conversations", json={}).json()["id"]
+    turn = {"content": "Hi"}
+    url = "/api/v1/routing/automatic/preview"
+    for expected in (cheap, quiet):
+        plan = client.post(url, json=turn).json()
+        assert plan["primary_model_id"] == expected
+        assert preview(client).json()["primary_model_id"] == expected
+        assert "0 attempts in the last 24 hours" in plan["reason"]
+        single = client.post(url, json={**turn, "single_only": True}).json()
+        assert single["primary_model_id"] == cheap
+        client.post(f"/api/v1/conversations/{cid}/messages", json=turn).raise_for_status()
+        assert wait_for_answer(client, cid)["model_id"] == expected
+    assert client.get("/api/v1/usage").json()["requests"] == 2
+
+
+def test_least_used_respects_shared_quota_window_and_cooldowns(client):
+    from datetime import UTC, datetime, timedelta
+
+    from app.policies import cool_down
+
+    busy = add(client, "A", usage_group="team")
+    sibling = add(client, "B", usage_group="team")
+    quiet = add(client, "C", rate="10")
+    add(client, "Disabled", enabled=False)
+    client.put("/api/v1/settings", json={"automatic_priority": "least_used"}).raise_for_status()
+    now = datetime.now(UTC)
+    store = client.app.state.store
+    with store.connect() as db:
+        for i, (model, source, status, age) in enumerate(
+            [
+                (busy, "saved_chat", "running", 1),
+                (busy, "saved_chat", "failed", 1),
+                (quiet, "saved_chat", "complete", 25),
+                (quiet, "connection_test", "complete", 1),
+                (quiet, "saved_chat", "skipped", 1),
+                (quiet, "saved_chat", "complete", 1),
+            ]
+        ):
+            db.execute(
+                "INSERT INTO usage_events (id,model_id,source,status,started_at,usage_group) "
+                "VALUES (?,?,?,?,?,?)",
+                (
+                    str(i),
+                    model,
+                    source,
+                    status,
+                    (now - timedelta(hours=age)).isoformat(),
+                    "team" if model == busy else "",
+                ),
+            )
+    url = "/api/v1/routing/automatic/preview"
+    plan = client.post(url, json={}).json()
+    assert plan["primary_model_id"] == quiet
+    assert "1 attempt in" in plan["reason"]
+    assert plan["fallback_ids"] == [sibling, busy]
+    cool_down(store, "model:" + quiet, 60)
+    plan = client.post(url, json={}).json()
+    assert plan["primary_model_id"] == sibling
+    assert "2 across its quota group" in plan["reason"]
+    assert plan["fallback_ids"] == [busy]

@@ -107,7 +107,7 @@ class Connection(BaseModel):
         return self
 
 
-RoutingPriority = Literal["balanced", "lowest_cost", "reliable", "fastest_observed"]
+RoutingPriority = Literal["balanced", "lowest_cost", "reliable", "fastest_observed", "least_used"]
 
 
 class RoutingProfile(BaseModel):

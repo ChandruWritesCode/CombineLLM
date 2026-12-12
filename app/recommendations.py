@@ -1,5 +1,6 @@
 """Read-only model suggestions from local observations and user-entered rates."""
 
+from collections import Counter
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from math import ceil
@@ -45,6 +46,25 @@ def _observations(store, model_id):
     }
 
 
+def _recent_load(store):
+    """Count attempted calls, including running ones, in their original quota groups."""
+    now = datetime.now(UTC)
+    by_model, by_group = Counter(), Counter()
+    with store.connect() as db:
+        rows = db.execute(
+            "SELECT model_id,usage_group,count(*) FROM usage_events "
+            "WHERE started_at >= ? AND started_at <= ? "
+            "AND source != 'connection_test' AND status != 'skipped' "
+            "GROUP BY model_id,usage_group",
+            ((now - timedelta(hours=24)).isoformat(), now.isoformat()),
+        )
+        for model_id, group, count in rows:
+            by_model[model_id] += count
+            if group:
+                by_group[group] += count
+    return by_model, by_group
+
+
 def _price(config):
     input_rate = config.get("input_price_per_million")
     output_rate = config.get("output_price_per_million")
@@ -66,6 +86,7 @@ def compare_models(
     quota_by_id = {item["model_id"]: item["signal"] for item in observed_quota(registry)}
     spending = current_spending(registry) if check_spending else None
     model_spend = {m["model_id"]: m for m in spending["models"]} if spending else {}
+    by_model, by_group = _recent_load(registry.store)
     items = []
     for config in registry.list():
         model_id = config["id"]
@@ -157,6 +178,7 @@ def compare_models(
             and not model_limit["reached"]
             and not context_too_small
         )
+        group = config.get("usage_group")
         items.append(
             {
                 "model_id": model_id,
@@ -174,6 +196,8 @@ def compare_models(
                 "request_limit": model_limit["limit"],
                 "request_remaining": model_limit["remaining"],
                 "cost_per_1k_each_usd": str(price) if price is not None else None,
+                "attempts_24h": by_model[model_id],
+                "group_attempts_24h": by_group[group] if group else None,
                 **observed,
                 "reasons": reasons,
             }
@@ -196,6 +220,11 @@ def compare_models(
             return (*common, *cost, poor_history, match, -completion_rate, item["name"].casefold())
         if priority == "reliable":
             return (*common, poor_history, -completion_rate, match, *cost, item["name"].casefold())
+        load = ()
+        if priority == "least_used":
+            group = item["group_attempts_24h"]
+            count = item["attempts_24h"]
+            load = (group if group is not None else count, count)
         speed = ()
         if priority == "fastest_observed":
             measured = item["timed_completions"] >= MIN_TIMED_COMPLETIONS
@@ -203,6 +232,7 @@ def compare_models(
         return (
             *common,
             poor_history,
+            *load,
             match,
             *speed,
             *cost,

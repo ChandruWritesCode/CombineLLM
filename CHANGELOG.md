@@ -1,5 +1,9 @@
 # Changelog
 
+## Phase 53 — least-used routing
+
+Choose **Least used** in Settings for Automatic or a saved routing profile. CombineLLM favors quieter quota groups and shows recent attempt counts in the chat preview.
+
 ## Phase 52 — protect in-progress OpenRouter logins
 
 An OpenRouter login stops if its saved connection changes before sign-in finishes. A late callback can no longer overwrite a newer key or report success for a deleted connection.

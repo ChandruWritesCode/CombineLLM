@@ -117,6 +117,16 @@ def timing_evidence(model):
     return f"{model['name']} had a median of {seconds:g} s across {count} timed completions."
 
 
+def load_evidence(model):
+    count = model["attempts_24h"]
+    group = model["group_attempts_24h"]
+    shared = f", {group} across its quota group" if group is not None else ""
+    return (
+        f"Least used · {model['name']} had {count} attempt{'s' if count != 1 else ''}"
+        f" in the last 24 hours{shared}."
+    )
+
+
 def prepare_profile(app, name, conversation_id, content, task_hint=None, local_only=False):
     registry = app.state.connections
     profile = name if isinstance(name, RoutingProfile) else find_profile(registry, name)
@@ -154,10 +164,11 @@ def prepare_profile(app, name, conversation_id, content, task_hint=None, local_o
     )
     cap = profile.max_estimated_cost_usd
     reason = f"Profile {profile.name} selected {calls} calls for {task_hint or 'general use'}."
-    if profile.priority == "fastest_observed":
-        reason += " " + timing_evidence(primary)
+    if profile.priority in {"fastest_observed", "least_used"}:
+        evidence = timing_evidence if profile.priority == "fastest_observed" else load_evidence
+        reason += " " + evidence(primary)
         if collaborator:
-            reason += " " + timing_evidence(collaborator)
+            reason += " " + evidence(collaborator)
     return {
         "profile": profile.name,
         "reason": reason,
@@ -279,6 +290,8 @@ def automatic_plan(app, conversation_id, content, local_only, *, single_only=Fal
     reason = f"Selected {first['name']} for {task or 'general use'}."
     if priority == "fastest_observed":
         reason += " " + timing_evidence(first)
+    elif priority == "least_used":
+        reason += " " + load_evidence(first)
     else:
         labels = {
             "balanced": "balanced selection",

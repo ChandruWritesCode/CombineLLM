@@ -51,8 +51,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     application = FastAPI(
         title=settings.app_name,
-        version="0.52.0",
-        description="Self-hosted LLM backend. Phase 52: protect in-progress OpenRouter logins.",
+        version="0.53.0",
+        description="Self-hosted LLM backend. Phase 53: least-used routing.",
         lifespan=lifespan,
     )
     application.state.settings = settings

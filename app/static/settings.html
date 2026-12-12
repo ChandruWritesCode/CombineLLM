@@ -74,7 +74,8 @@
               <option value="0">0 · primary only</option><option value="1">1 backup</option>
               <option value="2">2 backups</option><option value="3" selected>3 backups</option>
             </select></label>
-            <label>Automatic routing priority<select id="automatic-priority"><option value="balanced">Balanced</option><option value="lowest_cost">Lowest entered price</option><option value="reliable">Recent completion rate</option><option value="fastest_observed">Fastest observed completion</option></select></label>
+            <label>Automatic routing priority<select id="automatic-priority"><option value="balanced">Balanced</option><option value="lowest_cost">Lowest entered price</option><option value="reliable">Recent completion rate</option><option value="fastest_observed">Fastest observed completion</option><option value="least_used">Least used · last 24 hours</option></select></label>
+            <small class="full">Least used favors quieter quota groups, then the least busy connection. Attempts in the last 24 hours count, including failed calls. Set a usage group on models that share a quota.</small>
             <label class="full"><span><input id="automatic-multi" type="checkbox"> Allow multi-model answers in Automatic</span>
               <small>Review requests can use two models and three calls. Preview the plan in chat.</small></label>
             <label
@@ -132,7 +133,7 @@
           <form id="profile-form" class="form-grid">
             <label>Profile name<input id="profile-name" maxlength="40" required placeholder="Balanced research" /></label>
             <label>Workflow<select id="profile-mode"><option value="single">One model · 1 call</option><option value="review">Draft, review, revise · 3 calls</option><option value="split">Plan, work, synthesize · 4 calls</option></select></label>
-            <label>Choose by<select id="profile-priority"><option value="balanced">Balanced</option><option value="lowest_cost">Lowest entered price</option><option value="reliable">Recent completion rate</option><option value="fastest_observed">Fastest observed completion</option></select></label>
+            <label>Choose by<select id="profile-priority"><option value="balanced">Balanced</option><option value="lowest_cost">Lowest entered price</option><option value="reliable">Recent completion rate</option><option value="fastest_observed">Fastest observed completion</option><option value="least_used">Least used · last 24 hours</option></select></label>
             <label>Maximum calls<input id="profile-calls" type="number" min="1" max="4" value="1" required /></label>
             <label>Maximum estimated cost (USD)<input id="profile-cost" type="number" min="0" max="1000000" step="0.00000001" placeholder="No estimate limit" /></label>
             <p class="full">A cost limit checks an estimate before sending. It requires entered prices for every planned model and cannot guarantee the provider's final bill.</p>
